@@ -117,6 +117,18 @@ h4.sec:first-child{margin-top:0}
 .gallery div.main{border-color:var(--accent)}
 .gallery div button{position:absolute;top:4px;right:4px;border:0;border-radius:6px;background:rgba(0,0,0,.55);color:#fff;width:22px;height:22px;cursor:pointer;font-size:11px}
 .bm{display:inline-block;background:#ff6e14;color:#fff;font-weight:700;padding:8px 14px;border-radius:8px;text-decoration:none;cursor:grab}
+.dpe-badge{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;border-radius:4px;font-weight:800;font-size:12px}
+.dpe-wrap{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-top:6px}
+.dpe-scale{display:flex;flex-direction:column;gap:3px;min-width:280px}
+.dpe-row{display:flex;align-items:center;gap:8px;cursor:pointer}
+.dpe-row .rg{width:78px;text-align:right;font-size:11px;color:var(--muted)}
+.dpe-bar{height:24px;display:flex;align-items:center;justify-content:flex-end;padding-right:10px;font-weight:800;font-size:15px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%);transition:transform .1s}
+.dpe-row:hover .dpe-bar{filter:brightness(1.05)}
+.dpe-row.dim .dpe-bar{opacity:.35}
+.dpe-row.sel .dpe-bar{height:34px;font-size:20px;opacity:1}
+.dpe-row .arrow{font-size:12px;font-weight:700;color:var(--ink);display:none}
+.dpe-row.sel .arrow{display:inline}
+.dpe-info{font-size:13px;max-width:330px;padding:10px 12px;border-radius:10px;background:#fafbf9;border:1px solid var(--line)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -258,6 +270,28 @@ function newBien(s = state.settings){
   };
 }
 
+/* ---------- DPE (étiquette énergie officielle) ---------- */
+const DPE = {
+  A:{c:'#009c6d',t:'#fff',r:'≤ 70'}, B:{c:'#52b153',t:'#fff',r:'71 à 110'}, C:{c:'#78bd76',t:'#fff',r:'111 à 180'},
+  D:{c:'#f4e70f',t:'#1d2320',r:'181 à 250'}, E:{c:'#f0b50f',t:'#1d2320',r:'251 à 330'},
+  F:{c:'#eb8235',t:'#fff',r:'331 à 420'}, G:{c:'#d7221f',t:'#fff',r:'> 420'}
+};
+const DPE_INFO = {
+  A:'Logement extrêmement performant.', B:'Logement très performant.', C:'Bonne performance énergétique.',
+  D:'Performance moyenne : correct pour louer.', E:"Logement énergivore : interdit à la location à partir de 2034.",
+  F:"Passoire thermique : interdite à la location à partir de 2028. Travaux de rénovation énergétique à prévoir.",
+  G:"Passoire thermique : déjà interdite à la location pour un nouveau bail. Rénovation obligatoire pour louer."
+};
+function dpeBadge(l){ const d=DPE[l]; return d ? `<span class="dpe-badge" style="background:${d.c};color:${d.t}" title="DPE ${l}">${l}</span>` : ''; }
+function dpeScaleHtml(sel, clickable){
+  const L = Object.keys(DPE);
+  return `<div class="dpe-scale">${L.map((l,i)=>`<div class="dpe-row ${sel===l?'sel':''} ${sel&&sel!==l?'dim':''}" ${clickable?`onclick="draft.dpe=draft.dpe==='${l}'?'':'${l}';renderEditor()"`:''}>
+    <span class="rg">${DPE[l].r}</span>
+    <div class="dpe-bar" style="width:${70+i*26}px;background:${DPE[l].c};color:${DPE[l].t}">${l}</div>
+    <span class="arrow">◀ ${sel===l?'ce bien':''}</span></div>`).join('')}
+    <div style="font-size:11px;color:var(--muted);margin-left:86px;margin-top:4px">kWh/m²/an · logement économe en haut, énergivore en bas</div></div>`;
+}
+
 /* ---------- calculs ---------- */
 function calc(b){
   const prixAchat = n(b.prixNegocie) || n(b.prixAffiche);
@@ -378,7 +412,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip">DPE ${esc(b.dpe)}</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}</div>
       <div class="assoc-scores">${assoc}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
@@ -400,6 +434,7 @@ function tableHtml(arr){
     ['Ville', b=>esc(b.ville), null],
     ['Statut', b=>`<span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span>`, null],
     ['Stratégie', b=>lbl(STRATS,b.strategie), null],
+    ['DPE', b=>dpeBadge(b.dpe)||'—', b=>b.dpe?'HGFEDCBA'.indexOf(b.dpe):-1],
     ['Note', b=>`<b style="color:${scoreColor(score(b))}">${sc(score(b))}</b>`, b=>score(b)??-1, true],
     ...state.settings.associes.map(a=>[a, b=>sc(scoreAssoc(b,a)), b=>scoreAssoc(b,a)??-1, true]),
     ['Surface', b=>b.surface? b.surface+' m²':'—', b=>n(b.surface), true],
@@ -506,6 +541,10 @@ function renderEditor(){
       ${F('lien',"Lien de l'annonce",'url','full')}
       ${F('photo','URL de la photo principale (sinon la 1re de la galerie)','url','full')}
     </div>
+    <h4 class="sec">Étiquette énergie (DPE) · cliquez pour choisir</h4>
+    <div class="dpe-wrap">${dpeScaleHtml(d.dpe, true)}
+      ${d.dpe?`<div class="dpe-info">${dpeBadge(d.dpe)} <b>Classe ${d.dpe}</b><br>${DPE_INFO[d.dpe]}${['E','F','G'].includes(d.dpe)&&d.strategie!=='revente'?'<br><br><b style="color:var(--bad)">À intégrer dans le budget travaux (onglet Rénovation).</b>':''}</div>`:''}
+    </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0">
       ${d.lien?`<a class="btn sm" href="${esc(d.lien)}" target="_blank" rel="noopener">Ouvrir l'annonce ↗</a>`:''}
       ${d.lien?`<button class="btn sm" onclick="fetchPreview(true)">Récupérer l'image automatiquement</button>`:''}
@@ -513,7 +552,7 @@ function renderEditor(){
     </div>
     ${galleryHtml(d)}
     <div class="form" style="margin-top:12px">${T('descriptionAnnonce',"Description de l'annonce",4)}</div>
-    ${['F','G'].includes(d.dpe)&&d.strategie!=='revente'?`<div class="result-box bad">DPE ${esc(d.dpe)} : attention aux interdictions de mise en location des logements énergivores. Prévoyez la rénovation énergétique dans le budget travaux.</div>`:''}`;
+`;
   }
   else if (editTab==='achat'){
     body = `<h4 class="sec">Prix</h4><div class="form">
