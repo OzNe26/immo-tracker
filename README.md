@@ -25,9 +25,10 @@ Outil simple pour suivre les biens immobiliers qu'on repère, pour de la **locat
    - **Permissions → Contents** : *Read and write* ;
    - cliquez sur *Generate token* et copiez-le.
 2. Dans ImmoTrack, ouvrez **Paramètres → Synchronisation**, collez le jeton, puis cliquez sur **Enregistrer et synchroniser**.
-3. Faites de même sur le téléphone et sur l'ordinateur de Noé, avec le même jeton envoyé en privé.
+3. Toujours dans Paramètres, choisissez un **mot de passe partagé**, puis cliquez sur **Activer l'accès partagé**.
+4. Noé (et vos autres appareils) ouvrent simplement le lien du site et tapent ce mot de passe une seule fois.
 
-Chaque modification est envoyée dans `data/biens.json`. La liste se met à jour chez l'autre toutes les minutes, et à chaque fois qu'on revient sur l'onglet. Les deux versions sont fusionnées bien par bien : la modification la plus récente gagne, et les suppressions sont partagées.
+Chaque modification est envoyée dans `data/biens.json`. La liste se met à jour chez l'autre en moins de 10 secondes. Les deux versions sont fusionnées bien par bien : la modification la plus récente gagne, et les suppressions sont partagées.
 
 🔒 Ce dépôt est public, donc le fichier des biens aussi. Pour une liste privée, créez un dépôt **privé** (par exemple `immo-data`), incluez-le dans le jeton, et indiquez son nom dans le champ « Dépôt ».
 

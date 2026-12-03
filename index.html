@@ -166,7 +166,7 @@ h4.sec:first-child{margin-top:0}
   <img src="icons/logo.svg" alt="" class="logo">
   <h1>ImmoTrack</h1>
   <div class="spacer"></div>
-  <span class="sync" id="syncStatus" onclick="syncCfg.token?syncNow():openSettings()"></span>
+  <span class="sync" id="syncStatus" onclick="if(syncCfg.token)syncNow();else{localStorage.removeItem('immotrack-lecture');checkAccesPartage().then(()=>{if(!$('#ov').classList.contains('open'))openSettings()})}"></span>
   <button class="btn ghost" id="btnSettings">Paramètres</button>
   <button class="btn ghost" id="btnImport">Importer</button>
   <button class="btn ghost" id="btnExport">Exporter JSON</button>
@@ -892,6 +892,7 @@ function renderSettings(){
     <div class="modal-head"><h2>Paramètres</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
     <div class="modal-body">
       ${syncSettingsHtml()}
+      ${syncCfg.token ? accesPartageHtml() : ''}
       <h4 class="sec">Associés (ceux qui notent)</h4>
       ${sDraft.associes.map((a,i)=>`<div class="crit-row" style="grid-template-columns:1fr 34px"><input value="${esc(a)}" oninput="sDraft.associes[${i}]=this.value"><button class="x" onclick="sDraft.associes.splice(${i},1);renderSettings()">✕</button></div>`).join('')}
       <button class="btn sm" onclick="sDraft.associes.push('');renderSettings()">+ Ajouter un associé</button>
@@ -1107,7 +1108,7 @@ function renderSyncStatus(){
     err:  ['#ff6b6b', 'Erreur de synchro']
   }[s];
   el.innerHTML = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${map[0]};margin-right:6px"></span>${map[1]}`;
-  el.title = s==='read' ? 'Vous voyez les annonces partagées. Pour que vos ajouts soient envoyés à votre associé, activez la synchro (Paramètres).' : s==='err' ? syncState.msg : s==='off' ? 'Cliquez pour activer la synchronisation entre vous deux' : 'Cliquez pour synchroniser maintenant';
+  el.title = s==='read' ? 'Lecture seule. Cliquez pour entrer le mot de passe et pouvoir modifier.' : s==='err' ? syncState.msg : s==='off' ? 'Cliquez pour activer la synchronisation entre vous deux' : 'Cliquez pour synchroniser maintenant';
 }
 function syncSettingsHtml(){
   const c = syncCfg;
@@ -1132,9 +1133,9 @@ function syncSettingsHtml(){
   </div>
   <p class="hint">🔒 Le dépôt du site est public : le fichier des biens l'est donc aussi. Pour garder votre liste privée, créez un second dépôt <b>privé</b> (ex : <code>immo-data</code>), donnez-lui accès dans le jeton, et indiquez son nom dans « Dépôt ».</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" onclick="testSync()">Enregistrer et synchroniser</button>
-    ${c.token?`<button class="btn primary" onclick="copyInvite()">🔗 Copier le lien d'invitation pour votre associé</button>`:''}
+
     <span id="syMsg" class="hint" style="margin:0"></span></div>
-  ${c.token?`<p class="hint">Envoyez ce lien en privé (SMS, WhatsApp…) : en l'ouvrant, la synchro est activée automatiquement sur son téléphone ou son ordinateur. Il contient votre jeton, ne le publiez pas.</p>`:''}`;
+`;
 }
 function readSyncInputs(){
   const g = id => (document.getElementById(id)?.value || '').trim();
@@ -1176,6 +1177,76 @@ async function pullPublic(){
     if (canonical(merged) !== canonical(state)){ state = merged; localStorage.setItem(STORE_KEY, JSON.stringify(state)); refreshAfterSync(); }
     syncState.status = 'read'; syncState.at = new Date(); renderSyncStatus();
   } catch(e){}
+}
+/* ---------- Accès partagé par mot de passe (même lien pour tous) ----------
+   Le jeton GitHub est chiffré (AES-GCM, clé dérivée du mot de passe) et stocké
+   dans data/acces.json : sans le mot de passe, il est illisible. */
+const ACCES_PATH = 'data/acces.json';
+const u8 = b => Uint8Array.from(atob(b), c=>c.charCodeAt(0));
+const b64u8 = a => { let s=''; a.forEach(x=>s+=String.fromCharCode(x)); return btoa(s); };
+async function deriveKey(pass, salt){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name:'PBKDF2', salt, iterations:250000, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+}
+async function encryptCfg(cfg, pass){
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(pass, salt);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(cfg))));
+  return { v:1, salt:b64u8(salt), iv:b64u8(iv), data:b64u8(ct) };
+}
+async function decryptCfg(enc, pass){
+  const key = await deriveKey(pass, u8(enc.salt));
+  const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:u8(enc.iv) }, key, u8(enc.data));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function siteRepo(){ const d = defaultSyncCfg(); return { owner: d.owner || syncCfg.owner, repo: d.repo || syncCfg.repo }; }
+async function activerAccesPartage(){
+  readSyncInputs();
+  const m = document.getElementById('apMsg');
+  const pass = document.getElementById('apPass').value;
+  if (!syncCfg.token){ m.textContent = "Collez d'abord le jeton GitHub et synchronisez."; return; }
+  if (pass.length < 8){ m.textContent = 'Choisissez un mot de passe d\'au moins 8 caractères.'; return; }
+  m.textContent = 'Chiffrement et envoi…';
+  try {
+    const enc = await encryptCfg(syncCfg, pass);
+    const { owner, repo } = siteRepo();
+    const url = `https://api.github.com/repos/${owner}/${repo}/contents/${ACCES_PATH}`;
+    let sha = null;
+    const g = await fetch(url + '?ref=' + encodeURIComponent(syncCfg.branch) + '&t=' + Date.now(), { headers: ghHeaders() });
+    if (g.ok) sha = (await g.json()).sha;
+    const r = await fetch(url, { method:'PUT', headers: ghHeaders(), body: JSON.stringify({ message:'ImmoTrack : accès partagé', content: b64enc(JSON.stringify(enc, null, 2)), branch: syncCfg.branch, ...(sha?{sha}:{}) }) });
+    if (!r.ok) throw new Error('Erreur GitHub ' + r.status);
+    m.innerHTML = '<span style="color:var(--good)">✓ Accès partagé activé. Votre associé ouvre le lien habituel du site et tape ce mot de passe une fois (prise en compte d\'ici 1 à 2 minutes).</span>';
+  } catch(e){ m.innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; }
+}
+function accesPartageHtml(){
+  return `<h4 class="sec">Accès partagé : même lien pour vous deux</h4>
+  <p class="hint">Choisissez un mot de passe : en ouvrant le lien du site, votre associé le tape une seule fois et peut ensuite tout faire (ajouter, modifier, noter), avec la synchro instantanée. Le jeton est stocké chiffré : sans le mot de passe, il est inutilisable.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="password" id="apPass" placeholder="Mot de passe partagé (8 caractères min.)" style="max-width:300px" autocomplete="new-password">
+  <button class="btn primary" onclick="activerAccesPartage()">Activer l'accès partagé</button><span id="apMsg" class="hint" style="margin:0"></span></div>`;
+}
+async function checkAccesPartage(){
+  if (syncCfg.token || localStorage.getItem('immotrack-lecture') === '1') return;
+  let enc;
+  try { const r = await fetch(ACCES_PATH + '?t=' + Date.now(), { cache:'no-store' }); if (!r.ok) return; enc = await r.json(); } catch(e){ return; }
+  draft = null;
+  $('#modal').innerHTML = `<div class="modal-head"><h2>🔒 Accès ImmoTrack</h2></div>
+    <div class="modal-body" style="min-height:0"><p>Entrez le mot de passe partagé pour voir et modifier les biens. Il ne sera demandé qu'une fois sur cet appareil.</p>
+    <input type="password" id="unlockPass" placeholder="Mot de passe" autocomplete="current-password" onkeydown="if(event.key==='Enter')unlock()">
+    <p class="hint" id="unlockMsg" style="margin-top:8px"></p></div>
+    <div class="modal-foot"><button class="btn" onclick="localStorage.setItem('immotrack-lecture','1');closeEditor()">Continuer en lecture seule</button><div class="spacer"></div><button class="btn primary" onclick="unlock()">Déverrouiller</button></div>`;
+  window.__acces = enc;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+  setTimeout(()=>document.getElementById('unlockPass')?.focus(), 50);
+}
+async function unlock(){
+  const m = document.getElementById('unlockMsg');
+  m.textContent = 'Vérification…';
+  try {
+    const cfg = await decryptCfg(window.__acces, document.getElementById('unlockPass').value);
+    syncCfg = Object.assign(defaultSyncCfg(), cfg); localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
+    closeEditor(); toast('Accès activé ✓'); await syncNow();
+  } catch(e){ m.innerHTML = '<span style="color:var(--bad)">Mot de passe incorrect.</span>'; }
 }
 async function testSync(){
   readSyncInputs();
@@ -1601,7 +1672,7 @@ document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => {
 $('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEditor(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
 
-load().then(async ()=>{ renderAll(); renderSyncStatus(); if (await handleSyncInvite()) return; handleHash(); if (syncCfg.token) syncNow(); else pullPublic(); });
+load().then(async ()=>{ renderAll(); renderSyncStatus(); if (await handleSyncInvite()) return; handleHash(); if (syncCfg.token) syncNow(); else { pullPublic(); checkAccesPartage(); } });
 // Avec jeton : vérification toutes les 10 s (quasi instantané). Sans jeton : lecture de la version publique chaque minute.
 let lastPublicPull = 0;
 setInterval(()=>{
