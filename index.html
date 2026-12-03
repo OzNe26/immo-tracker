@@ -1112,10 +1112,10 @@ function renderSyncStatus(){
 function syncSettingsHtml(){
   const c = syncCfg;
   return `<h4 class="sec">Synchronisation automatique entre vous deux</h4>
-  <p class="hint">Les biens sont enregistrés dans le fichier <code>${esc(c.path)}</code> de votre dépôt GitHub. Chaque modification est envoyée automatiquement, et la liste se met à jour chez l'autre (vérification toutes les minutes).</p>
+  <p class="hint">Les biens sont enregistrés dans le fichier <code>${esc(c.path)}</code> de votre dépôt GitHub. Chaque modification est envoyée en 1 à 2 secondes, et la liste se met à jour chez l'autre en moins de 10 secondes.</p>
   <details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600">Comment obtenir le jeton GitHub (2 minutes)</summary>
     <ol class="hint" style="margin-top:8px">
-      <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a></li>
+      <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new?name=ImmoTrack&description=Synchro%20ImmoTrack&expires_in=366&contents=write" target="_blank" rel="noopener">la page de création du jeton (pré-remplie)</a></li>
       <li><b>Token name</b> : ImmoTrack · <b>Expiration</b> : 1 an (ou plus)</li>
       <li><b>Repository access</b> : « Only select repositories » → choisissez <b>${esc(c.repo||'votre dépôt')}</b></li>
       <li><b>Permissions → Repository permissions → Contents</b> : <b>Read and write</b></li>
@@ -1602,7 +1602,13 @@ $('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEdito
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
 
 load().then(async ()=>{ renderAll(); renderSyncStatus(); if (await handleSyncInvite()) return; handleHash(); if (syncCfg.token) syncNow(); else pullPublic(); });
-setInterval(()=>{ if (document.visibilityState!=='visible') return; if (syncCfg.token){ if (!syncState.busy) syncNow(); } else pullPublic(); }, 60000);
+// Avec jeton : vérification toutes les 10 s (quasi instantané). Sans jeton : lecture de la version publique chaque minute.
+let lastPublicPull = 0;
+setInterval(()=>{
+  if (document.visibilityState!=='visible') return;
+  if (syncCfg.token){ if (!syncState.busy) syncNow(); }
+  else if (Date.now() - lastPublicPull > 60000){ lastPublicPull = Date.now(); pullPublic(); }
+}, 10000);
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && syncCfg.token) syncNow(); });
 window.addEventListener('hashchange', handleHash);
 </script>
