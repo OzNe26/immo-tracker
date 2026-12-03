@@ -896,6 +896,7 @@ function handleHash(){
   for (const k of ['lien','titre','prixAffiche','ville','adresse','surface','pieces','dpe','descriptionAnnonce','photos'])
     if (d[k] != null && d[k] !== '' && !(typeof d[k]==='number' && isNaN(d[k]))) draft[k] = d[k];
   if (draft.dpe && !'ABCDEFG'.includes(draft.dpe)) draft.dpe = '';
+  if (!draft.dpe && draft.descriptionAnnonce){ const m = draft.descriptionAnnonce.match(/(?:DPE|classe [ée]nergie|[ée]tiquette [ée]nergie)\s*[:=-]?\s*([A-G])\b/i); if (m) draft.dpe = m[1].toUpperCase(); }
   const labels={titre:'titre',prixAffiche:'prix',surface:'surface',pieces:'pièces',ville:'ville',dpe:'DPE',photos:'photos'};
   const manque=Object.keys(labels).filter(k=>k==='photos'?!(draft.photos||[]).length:(draft[k]==null||draft[k]===''));
   renderEditor();
