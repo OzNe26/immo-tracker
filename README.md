@@ -4,16 +4,32 @@ Outil simple pour suivre les biens immobiliers qu'on repère, pour de la **locat
 
 ## Fonctionnalités
 
-- **Liste des biens** en cartes ou en tableau (tri par colonne), avec recherche et filtres par statut et par stratégie.
-- **Statuts** : Repéré → Contacté → Visité → Offre faite → Acheté / Abandonné.
-- **Notes de 1 à 10** sur 10 critères (emplacement, état, potentiel locatif, plus-value, coup de cœur…), **une note par associé**, avec des poids réglables. La note globale est la moyenne pondérée.
-- **Rénovation** : description, postes de travaux avec leur coût et leur priorité, marge pour imprévus.
-- **Achat & financement** : prix affiché ou négocié, notaire, frais d'agence, apport, taux, durée, mensualité.
-- **Location** : rendement brut et net, cash-flow mensuel (vacance, charges, taxe foncière, PNO, gestion).
-- **Achat-revente** : marge nette de frais de vente et de portage (intérêts et charges pendant l'opération), en € et en %.
-- **Import Leboncoin** : photos, prix, surface, ville, pièces et DPE récupérés en un clic (voir plus bas).
-- **Avis & journal** : points forts et faibles, notes datées de chacun (visites, échanges…).
-- **Export** JSON (sauvegarde et partage) et CSV (Excel).
+- **Liste des biens** en fiches, en tableau triable ou sur une **carte**, avec recherche, filtres et tris (note, rendement, cash-flow, marge, négo nécessaire, prix par rapport au marché…).
+- **Notes de 1 à 10** sur 10 critères réglables, une note par associé, moyenne pondérée.
+- **Import Leboncoin en 1 clic**, avec photo, prix, surface, ville, pièces et DPE, grâce au favori « + ImmoTrack ».
+- **Étiquette DPE** officielle (A à G) cliquable, avec les interdictions de location.
+- **Checklist de visite** de 34 points (structure, équipements, copro, documents…) : OK, à surveiller ou problème, avec un commentaire. Les problèmes remontent sur la fiche.
+- **Rénovation** : postes de travaux, coûts, priorités et marge pour imprévus.
+- **Location** : rendement brut et net, cash-flow, **fiscalité** (location nue, LMNP, SCI à l'IS) et cash-flow après impôt.
+- **Achat-revente** : marge après frais et coût de détention, **fiscalité** (particulier, SCI à l'IS, marchand de biens).
+- **Offre max** : le prix maximum à proposer pour atteindre vos objectifs de rendement, de cash-flow ou de marge, et le pourcentage de négociation nécessaire.
+- **Prix du marché** : comparaison automatique avec les **ventes réelles** du quartier (DVF, data.gouv.fr), autour du bien ou dans la commune.
+- **Suivi après achat** : devis et factures du chantier par rapport au budget, locataire et loyers encaissés, marge réelle à la revente.
+- **Synchronisation automatique** entre vous deux via GitHub.
+- Export JSON et CSV (Excel).
+
+## Synchronisation automatique (une fois, sur chaque appareil)
+
+1. Créez un jeton sur https://github.com/settings/personal-access-tokens/new :
+   - **Repository access** : *Only select repositories* → le dépôt des données ;
+   - **Permissions → Contents** : *Read and write* ;
+   - cliquez sur *Generate token* et copiez-le.
+2. Dans ImmoTrack, ouvrez **Paramètres → Synchronisation**, collez le jeton, puis cliquez sur **Enregistrer et synchroniser**.
+3. Faites de même sur le téléphone et sur l'ordinateur de Noé, avec le même jeton envoyé en privé.
+
+Chaque modification est envoyée dans `data/biens.json`. La liste se met à jour chez l'autre toutes les minutes, et à chaque fois qu'on revient sur l'onglet. Les deux versions sont fusionnées bien par bien : la modification la plus récente gagne, et les suppressions sont partagées.
+
+🔒 Ce dépôt est public, donc le fichier des biens aussi. Pour une liste privée, créez un dépôt **privé** (par exemple `immo-data`), incluez-le dans le jeton, et indiquez son nom dans le champ « Dépôt ».
 
 ## Mettre en ligne sur GitHub Pages
 
@@ -37,9 +53,9 @@ Le favori s'exécute dans votre propre navigateur, sur la page de l'annonce : Le
 **Méthode automatique : coller le lien**
 Quand vous collez un lien dans la fiche d'un bien qui n'a pas de photo, l'outil tente de récupérer l'image via le service gratuit Microlink (environ 50 requêtes par jour). Leboncoin bloque souvent ce genre de robot : si ça échoue, utilisez le favori.
 
-## Comment on partage les données entre nous deux
+## Partager sans la synchro automatique
 
-Les données sont enregistrées **dans le navigateur** de chacun (localStorage). Pour vous synchroniser :
+Sans jeton, les données restent **dans le navigateur** de chacun. Pour les partager :
 
 1. Celui qui a fait les modifications clique sur **Exporter JSON**, ce qui télécharge `biens.json`.
 2. Il remplace `data/biens.json` dans le dépôt (sur github.com : *Add file → Upload files*).
@@ -67,5 +83,7 @@ python3 -m http.server 8000
 | Rendement net | (loyers encaissés − charges, taxe foncière, PNO, gestion) / coût total |
 | Cash-flow | (loyers encaissés − charges) / 12 − mensualité du crédit |
 | Marge revente | prix de revente − frais de vente − coût total − portage |
+| Offre max | prix d'achat tel que l'objectif (rendement, cash-flow ou marge) soit tout juste atteint, en gardant le plus prudent |
+| Prix du marché | médiane du prix au m² des ventes DVF des 3 dernières années (même type de bien, dans un rayon de 500 m à 2 km, sinon dans la commune) |
 
-Les calculs sont **avant impôts** : la fiscalité dépend de votre structure (SCI à l'IR ou à l'IS, LMNP, marchand de biens…).
+Les estimations d'impôts sont **simplifiées**, à valider avec un expert-comptable ou un notaire.

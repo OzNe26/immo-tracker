@@ -129,6 +129,27 @@ h4.sec:first-child{margin-top:0}
 .dpe-row .arrow{font-size:12px;font-weight:700;color:var(--ink);display:none}
 .dpe-row.sel .arrow{display:inline}
 .dpe-info{font-size:13px;max-width:330px;padding:10px 12px;border-radius:10px;background:#fafbf9;border:1px solid var(--line)}
+.sync{font-size:12.5px;color:#cfd6d2;cursor:pointer;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);white-space:nowrap}
+.sync:hover{border-color:rgba(255,255,255,.5)}
+.ck-stats{display:flex;gap:16px;flex-wrap:wrap;font-weight:700;font-size:13px;padding:10px 12px;background:#fafbf9;border-radius:10px}
+.ck-row{display:grid;grid-template-columns:minmax(180px,1.2fr) auto 1fr;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.ck-label{font-weight:600;font-size:13.5px}
+.ck-btns{display:flex;gap:4px}
+.ck-btns button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 9px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.ck-com{padding:5px 9px;font-size:13px}
+.dv-row{display:grid;grid-template-columns:1.2fr 1fr 110px 110px 120px 34px;gap:6px;margin-bottom:6px;align-items:center}
+.dv-row.hdr{font-size:12px;color:var(--muted);font-weight:600}
+.ly-row{display:grid;grid-template-columns:160px 120px auto 34px;gap:8px;margin-bottom:6px;align-items:center}
+#map{height:calc(100vh - 300px);min-height:430px;border-radius:var(--radius);box-shadow:var(--shadow);margin-top:8px;z-index:1}
+.pin{width:36px;height:36px;border-radius:50%;color:#fff;font-weight:800;font-size:12px;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.kpis .wide{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;background:#f6f8f5;border-radius:8px;padding:6px 8px}
+.kpis .wide span{display:inline}
+.chip.warnc{background:#f6e3e3;color:var(--bad)}
+@media (max-width:700px){
+  .ck-row{grid-template-columns:1fr}.dv-row{grid-template-columns:1fr 1fr}.dv-row.hdr{display:none}
+}
+.notes-table .num{text-align:right}
+#fiscRes h4.sec:first-child{margin-top:22px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -145,6 +166,7 @@ h4.sec:first-child{margin-top:0}
   <img src="icons/logo.svg" alt="" class="logo">
   <h1>ImmoTrack</h1>
   <div class="spacer"></div>
+  <span class="sync" id="syncStatus" onclick="syncCfg.token?syncNow():openSettings()"></span>
   <button class="btn ghost" id="btnSettings">Paramètres</button>
   <button class="btn ghost" id="btnImport">Importer</button>
   <button class="btn ghost" id="btnExport">Exporter JSON</button>
@@ -166,11 +188,14 @@ h4.sec:first-child{margin-top:0}
       <option value="marge">Trier : marge revente</option>
       <option value="prixAsc">Trier : prix croissant</option>
       <option value="prixM2">Trier : prix au m²</option>
+      <option value="nego">Trier : négo nécessaire (la plus faible)</option>
+      <option value="marche">Trier : le moins cher vs marché</option>
       <option value="recent">Trier : plus récents</option>
     </select>
     <div class="seg" id="viewSeg">
-      <button data-v="cards" class="on">Cartes</button>
+      <button data-v="cards" class="on">Fiches</button>
       <button data-v="table">Tableau</button>
+      <button data-v="map">Carte</button>
     </div>
   </section>
   <section id="list"></section>
@@ -212,10 +237,12 @@ const DEFAULT_SETTINGS = {
   ],
   notairePct: 8,
   fraisVentePct: 5,
-  imprevusPct: 10
+  imprevusPct: 10,
+  objRendNet: 6, objCashflow: 0, objMarge: 15000, objMargePct: 10,
+  regimeLoc: 'lmnp', regimeRev: 'sci_is', tmi: 30
 };
 
-let state = { settings: structuredClone(DEFAULT_SETTINGS), biens: [] };
+let state = { settings: structuredClone(DEFAULT_SETTINGS), settingsUpdatedAt: null, deleted: {}, biens: [] };
 let ui = { view:'cards', q:'', statut:'', strat:'', sort:'score', tableSort:null };
 let draft = null, editTab = 'infos';
 
@@ -239,11 +266,11 @@ function scoreColor(v){
 }
 
 /* ---------- stockage ---------- */
-function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); scheduleSync(); }
 function normalize(data){
   if (Array.isArray(data)) data = { biens: data };
   const s = Object.assign(structuredClone(DEFAULT_SETTINGS), data.settings || {});
-  return { settings: s, biens: (data.biens || []).map(b => Object.assign(newBien(s), b)) };
+  return { settings: s, settingsUpdatedAt: data.settingsUpdatedAt || null, deleted: data.deleted || {}, biens: (data.biens || []).map(b => Object.assign(newBien(s), b)) };
 }
 async function load(){
   const raw = localStorage.getItem(STORE_KEY);
@@ -266,7 +293,11 @@ function newBien(s = state.settings){
     loyer:null, vacanceMois:1, chargesAn:null, taxeFonciere:null, assurance:null, gestionPct:0,
     apport:null, taux:3.5, dureeAns:20,
     prixRevente:null, fraisVentePct:s.fraisVentePct, dureeOpMois:6,
-    notes:{}, pointsForts:'', pointsFaibles:'', journal:[]
+    notes:{}, pointsForts:'', pointsFaibles:'', journal:[],
+    checklist:{}, customChecks:[],
+    lat:null, lon:null, insee:null, geoLabel:'', geoType:'', dvf:null, prixM2Marche:null,
+    objRendNet:null, objCashflow:null, objMarge:null, objMargePct:null, regimeLoc:null, regimeRev:null,
+    suivi:{ devis:[], locataire:{}, loyers:[], vente:{} }
   };
 }
 
@@ -363,6 +394,8 @@ function filtered(){
     marge: b => calc(b).marge ?? -1e9,
     prixAsc: b => -(calc(b).prixAchat || 1e12),
     prixM2: b => -(calc(b).prixM2 || 1e12),
+    nego: b => offreMax(b).nego ?? -1e9,
+    marche: b => { const e = ecartMarche(b); return e==null ? -1e9 : -e; },
     recent: b => new Date(b.createdAt).getTime()
   }[ui.sort];
   arr.sort((a,b)=>key(b)-key(a));
@@ -392,6 +425,8 @@ function renderList(){
     return;
   }
   if (!arr.length){ el.innerHTML = `<div class="empty">Aucun bien ne correspond aux filtres.</div>`; return; }
+  if (ui.view === 'map'){ renderMap(arr); return; }
+  if (mapObj){ mapObj.remove(); mapObj = null; }
   if (ui.view === 'cards'){
     el.innerHTML = `<div class="grid">${arr.map(cardHtml).join('')}</div>`;
   } else {
@@ -400,7 +435,7 @@ function renderList(){
 }
 
 function cardHtml(b){
-  const c = calc(b), s = score(b);
+  const c = calc(b), s = score(b), om = offreMax(b), ck = checkStats(b), ec = ecartMarche(b);
   const showLoc = b.strategie !== 'revente', showRev = b.strategie !== 'location';
   const img = mainPhoto(b);
   const photo = img ? `style="background-image:url('${esc(img)}')"` : '';
@@ -411,7 +446,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${ck.bad?`<span class="chip warnc">⚠ ${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -421,6 +456,7 @@ function cardHtml(b){
         <div><span>Cash-flow / mois</span><b class="${c.cashflow==null?'':c.cashflow>=0?'pos':'neg'}">${eur(c.cashflow)}</b></div>`:''}
         ${showRev?`<div><span>Marge revente</span><b class="${c.marge==null?'':c.marge>=0?'pos':'neg'}">${eur(c.marge)}</b></div>
         <div><span>Marge %</span><b>${pct(c.margePct)}</b></div>`:''}
+        ${om.best!=null?`<div class="wide"><span>Offre max</span><b>${eur(om.best)} ${om.nego!=null&&om.nego<0?`<small class="neg">(${pct(om.nego)})</small>`:om.nego!=null?'<small class="pos">✓</small>':''}</b></div>`:''}
       </div>
     </div>
   </article>`;
@@ -446,7 +482,11 @@ function tableHtml(arr){
     ['Cash-flow', b=>{const v=calc(b).cashflow;return `<span class="${v==null?'':v>=0?'pos':'neg'}">${eur(v)}</span>`}, b=>calc(b).cashflow??-1e9, true],
     ['Revente', b=>eur(b.prixRevente||null), b=>n(b.prixRevente), true],
     ['Marge', b=>{const v=calc(b).marge;return `<span class="${v==null?'':v>=0?'pos':'neg'}">${eur(v)}</span>`}, b=>calc(b).marge??-1e9, true],
-    ['Marge %', b=>pct(calc(b).margePct), b=>calc(b).margePct??-999, true]
+    ['Marge %', b=>pct(calc(b).margePct), b=>calc(b).margePct??-999, true],
+    ['Offre max', b=>eur(offreMax(b).best), b=>offreMax(b).best??-1, true],
+    ['Négo', b=>{const v=offreMax(b).nego;return v==null?'—':`<span class="${v>=0?'pos':'neg'}">${v>=0?'✓':pct(v)}</span>`}, b=>offreMax(b).nego??-1e9, true],
+    ['vs marché', b=>{const v=ecartMarche(b);return v==null?'—':(v>=0?'+':'')+pct(v)}, b=>ecartMarche(b)??1e9, true],
+    ['Visite', b=>{const k=checkStats(b);return k.bad?`<span class="neg">⚠ ${k.bad}</span>`:k.ok+k.warn?'✓':'—'}, b=>checkStats(b).bad, true]
   ];
   if (ui.tableSort){
     const col = cols[ui.tableSort.i];
@@ -461,7 +501,7 @@ function sortTable(i){
 }
 
 /* ---------- éditeur ---------- */
-const TABS = [['infos','Infos'],['achat','Achat & financement'],['travaux','Rénovation'],['location','Location'],['revente','Revente'],['notes','Notes /10'],['avis','Avis & journal']];
+const TABS = [['infos','Infos'],['visite','Visite'],['achat','Achat & marché'],['travaux','Rénovation'],['location','Location'],['revente','Revente'],['nego','Offre max'],['notes','Notes /10'],['avis','Avis & journal'],['suivi','Suivi après achat']];
 
 function openEditor(id){
   const b = id ? state.biens.find(x=>x.id===id) : null;
@@ -496,10 +536,17 @@ function renderSummary(){
     ${draft.strategie!=='revente'?`<div>Rendement net<b>${pct(c.rendNet)}</b></div>
     <div>Cash-flow / mois<b class="${c.cashflow==null?'':c.cashflow>=0?'pos':'neg'}">${eur(c.cashflow)}</b></div>`:''}
     ${draft.strategie!=='location'?`<div>Marge revente<b class="${c.marge==null?'':c.marge>=0?'pos':'neg'}">${eur(c.marge)}</b></div>
-    <div>Marge %<b>${pct(c.margePct)}</b></div>`:''}`;
+    <div>Marge %<b>${pct(c.margePct)}</b></div>`:''}
+    ${(()=>{const f=fisc(draft);return (draft.strategie!=='revente'&&f.loc?`<div>Cash-flow après impôt<b class="${f.loc.cfNet>=0?'pos':'neg'}">${eur(f.loc.cfNet)}</b></div>`:'')+(draft.strategie!=='location'&&f.rev?`<div>Marge après impôts<b class="${f.rev.margeNette>=0?'pos':'neg'}">${eur(f.rev.margeNette)}</b></div>`:'')})()}
+    ${(()=>{const o=offreMax(draft);return o.best!=null?`<div>Offre max<b>${eur(o.best)}</b></div>`:''})()}`;
   // Zones de résultat détaillées dans les onglets
   const box = document.getElementById('tabResult');
   if (box) box.innerHTML = tabResult(c);
+  const fr = document.getElementById('fiscRes');
+  if (fr && editTab==='location') fr.innerHTML = fiscLocHtml(draft);
+  if (fr && editTab==='revente') fr.innerHTML = fiscRevHtml(draft);
+  const nr = document.getElementById('negoRes');
+  if (nr) nr.innerHTML = negoResult(offreMax(draft));
 }
 
 function tabResult(c){
@@ -539,6 +586,7 @@ function renderEditor(){
       ${F('lien',"Lien de l'annonce",'url','full')}
       ${F('photo','URL de la photo principale (sinon la 1re de la galerie)','url','full')}
     </div>
+    ${geoBlockHtml(d)}
     <h4 class="sec">Étiquette énergie (DPE) · cliquez pour choisir</h4>
     <div class="dpe-wrap">${dpeScaleHtml(d.dpe, true)}
       ${d.dpe?`<div class="dpe-info">${dpeBadge(d.dpe)} <b>Classe ${d.dpe}</b><br>${DPE_INFO[d.dpe]}${['E','F','G'].includes(d.dpe)&&d.strategie!=='revente'?'<br><br><b style="color:var(--bad)">À intégrer dans le budget travaux (onglet Rénovation).</b>':''}</div>`:''}
@@ -565,7 +613,8 @@ function renderEditor(){
       ${F('apport','Apport (€)','number')}
       ${F('taux','Taux du crédit (%)','number')}
       ${F('dureeAns','Durée du crédit (ans)','number')}
-    </div><div id="tabResult"></div>`;
+    </div><div id="tabResult"></div>
+    ${marcheHtml(d)}`;
   }
   else if (editTab==='travaux'){
     body = `<h4 class="sec">Rénovation prévue</h4>
@@ -594,15 +643,18 @@ function renderEditor(){
       ${F('taxeFonciere','Taxe foncière (€/an)','number')}
       ${F('assurance','Assurance PNO (€/an)','number')}
       ${F('gestionPct','Frais de gestion (% des loyers)','number')}
-    </div><p class="hint">Le crédit (apport, taux, durée) se règle dans l'onglet « Achat & financement ».</p><div id="tabResult"></div>`;
+    </div><p class="hint">Le crédit (apport, taux, durée) se règle dans l'onglet « Achat & marché ».</p><div id="tabResult"></div><div id="fiscRes">${fiscLocHtml(d)}</div>`;
   }
   else if (editTab==='revente'){
     body = `<div class="form">
       ${F('prixRevente','Prix de revente estimé (€)','number')}
       ${F('fraisVentePct','Frais de vente (% : agence, diagnostics…)','number')}
       ${F('dureeOpMois','Durée totale de l\'opération (mois)','number')}
-    </div>${n(draft.surface)&&n(draft.prixRevente)?`<p class="hint">Prix de revente au m² : ${eur(n(draft.prixRevente)/n(draft.surface))}</p>`:''}<div id="tabResult"></div>`;
+    </div>${n(draft.surface)&&n(draft.prixRevente)?`<p class="hint">Prix de revente au m² : ${eur(n(draft.prixRevente)/n(draft.surface))}${prixMarche(draft)?` · marché : ${eur(prixMarche(draft))}/m²`:''}</p>`:''}<div id="tabResult"></div><div id="fiscRes">${fiscRevHtml(d)}</div>`;
   }
+  else if (editTab==='visite'){ body = checklistHtml(d); }
+  else if (editTab==='nego'){ body = negoHtml(d); }
+  else if (editTab==='suivi'){ body = suiviHtml(d); }
   else if (editTab==='notes'){
     const as = state.settings.associes;
     body = `<p class="hint">Chacun note de 1 à 10. La note globale est la moyenne pondérée (poids réglables dans Paramètres), puis la moyenne entre associés. Cliquez à nouveau sur une note pour l'effacer.</p>
@@ -642,8 +694,15 @@ function switchTab(k){ editTab=k; renderEditor(); }
 document.addEventListener('input', e => {
   if (!draft) return;
   const el = e.target;
+  if (el.dataset.p){
+    const v = el.type==='checkbox' ? el.checked : el.type==='number' ? (el.value===''?null:Number(el.value)) : el.value;
+    setPath(draft, el.dataset.p, v);
+    if (el.dataset.rr) renderEditor(); else renderSummary();
+    return;
+  }
   if (el.dataset.k){
     draft[el.dataset.k] = el.type==='number' ? (el.value===''?null:Number(el.value)) : el.value;
+    if (['adresse','ville'].includes(el.dataset.k)){ draft.lat = draft.lon = null; draft.insee = null; draft.geoType = ''; draft.dvf = null; }
     renderSummary();
   } else if (el.dataset.tr !== undefined){
     const t = draft.travaux[+el.dataset.tr];
@@ -655,6 +714,7 @@ document.addEventListener('change', e => {
   if (!draft) return;
   // Les menus qui changent l'affichage (stratégie, DPE) redessinent l'onglet
   if (e.target.dataset.k==='lien'){ renderEditor(); if (!(draft.photos||[]).length && draft.lien) fetchPreview(false); return; }
+  if (['type','prixM2Marche'].includes(e.target.dataset.k)){ renderEditor(); return; }
   if (['strategie','dpe'].includes(e.target.dataset.k) || e.target.dataset.tk==='priorite'){
     if (e.target.dataset.tk==='priorite') draft.travaux[+e.target.dataset.tr].priorite = e.target.value;
     renderEditor();
@@ -801,12 +861,15 @@ function handleHash(){
 function saveBien(){
   const isNew = draft._isNew; delete draft._isNew;
   draft.updatedAt = new Date().toISOString();
+  const id = draft.id;
   if (isNew) state.biens.push(draft);
-  else state.biens[state.biens.findIndex(b=>b.id===draft.id)] = draft;
+  else { const i = state.biens.findIndex(b=>b.id===draft.id); if (i<0) state.biens.push(draft); else state.biens[i] = draft; }
   save(); closeEditor(); renderList(); toast('Bien enregistré');
+  if (!state.biens.find(b=>b.id===id)?.lat) geocodeBienInState(id);
 }
 function delBien(){
   if (!confirm('Supprimer définitivement ce bien ?')) return;
+  state.deleted[draft.id] = new Date().toISOString();
   state.biens = state.biens.filter(b=>b.id!==draft.id);
   save(); closeEditor(); renderList(); toast('Bien supprimé');
 }
@@ -828,6 +891,7 @@ function renderSettings(){
   $('#modal').innerHTML = `
     <div class="modal-head"><h2>Paramètres</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
     <div class="modal-body">
+      ${syncSettingsHtml()}
       <h4 class="sec">Associés (ceux qui notent)</h4>
       ${sDraft.associes.map((a,i)=>`<div class="crit-row" style="grid-template-columns:1fr 34px"><input value="${esc(a)}" oninput="sDraft.associes[${i}]=this.value"><button class="x" onclick="sDraft.associes.splice(${i},1);renderSettings()">✕</button></div>`).join('')}
       <button class="btn sm" onclick="sDraft.associes.push('');renderSettings()">+ Ajouter un associé</button>
@@ -847,9 +911,22 @@ function renderSettings(){
         <label class="f">Frais de vente (%)<input type="number" step="any" value="${sDraft.fraisVentePct}" oninput="sDraft.fraisVentePct=Number(this.value)"></label>
         <label class="f">Imprévus travaux (%)<input type="number" step="any" value="${sDraft.imprevusPct}" oninput="sDraft.imprevusPct=Number(this.value)"></label>
       </div>
+      <h4 class="sec">Objectifs par défaut (calcul de l'offre max)</h4>
+      <div class="form">
+        <label class="f">Rendement net visé (%)<input type="number" step="any" value="${sDraft.objRendNet}" oninput="sDraft.objRendNet=Number(this.value)"></label>
+        <label class="f">Cash-flow mensuel visé (€)<input type="number" step="any" value="${sDraft.objCashflow}" oninput="sDraft.objCashflow=Number(this.value)"></label>
+        <label class="f">Marge minimum revente (€)<input type="number" step="any" value="${sDraft.objMarge}" oninput="sDraft.objMarge=Number(this.value)"></label>
+        <label class="f">Marge minimum (% du coût)<input type="number" step="any" value="${sDraft.objMargePct}" oninput="sDraft.objMargePct=Number(this.value)"></label>
+      </div>
+      <h4 class="sec">Fiscalité par défaut</h4>
+      <div class="form">
+        <label class="f">Régime location<select onchange="sDraft.regimeLoc=this.value">${REGIMES_LOC.map(([k,t])=>`<option value="${k}" ${sDraft.regimeLoc===k?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label class="f">Structure achat-revente<select onchange="sDraft.regimeRev=this.value">${REGIMES_REV.map(([k,t])=>`<option value="${k}" ${sDraft.regimeRev===k?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label class="f">Votre tranche d'imposition (TMI, %)<select onchange="sDraft.tmi=Number(this.value)">${[0,11,30,41,45].map(t=>`<option ${sDraft.tmi===t?'selected':''}>${t}</option>`).join('')}</select></label>
+      </div>
 
       <h4 class="sec">Données</h4>
-      <p class="hint">Les données sont enregistrées dans ce navigateur. Pour les partager, exportez le JSON et mettez-le dans <code>data/biens.json</code> sur le dépôt GitHub.</p>
+      <p class="hint">Les données sont enregistrées dans ce navigateur${syncCfg.token?' et synchronisées sur GitHub':''}. Sans synchro, partagez-les avec Exporter / Importer.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" onclick="reloadFromRepo()">Recharger depuis le dépôt (data/biens.json)</button>
         <button class="btn danger" onclick="resetAll()">Tout effacer</button>
@@ -862,7 +939,8 @@ function saveSettings(){
   const old = state.settings.associes;
   sDraft.associes = sDraft.associes.map(a=>a.trim()).filter(Boolean);
   old.forEach((o,i)=>{ const nw = sDraft.associes[i]; if (nw && nw!==o) state.biens.forEach(b=>{ if (b.notes?.[o] && !b.notes[nw]){ b.notes[nw]=b.notes[o]; delete b.notes[o]; } }); });
-  state.settings = sDraft; save(); closeEditor(); renderAll(); toast('Paramètres enregistrés');
+  readSyncInputs();
+  state.settings = sDraft; state.settingsUpdatedAt = new Date().toISOString(); save(); closeEditor(); renderAll(); toast('Paramètres enregistrés');
 }
 async function reloadFromRepo(){
   if (!confirm('Remplacer les données de ce navigateur par celles du fichier data/biens.json du dépôt ?')) return;
@@ -874,7 +952,8 @@ async function reloadFromRepo(){
 }
 function resetAll(){
   if (!confirm('Effacer TOUS les biens de ce navigateur ? Pensez à exporter avant.')) return;
-  state = { settings: structuredClone(DEFAULT_SETTINGS), biens: [] }; save(); closeEditor(); renderAll();
+  const now = new Date().toISOString();
+  state.biens.forEach(b=>state.deleted[b.id]=now); state.biens = []; save(); closeEditor(); renderAll();
 }
 
 /* ---------- import / export ---------- */
@@ -910,6 +989,556 @@ function importJson(file){
   rd.readAsText(file);
 }
 
+/* ============================================================
+   FONCTIONS AVANCÉES : synchro, checklist, offre max, fiscalité,
+   carte, prix du marché (DVF), suivi après achat
+   ============================================================ */
+
+/* ---------- utilitaires de chemin (data-p="a.b.0.c") ---------- */
+function getPath(o, p){ return p.split('.').reduce((x,k)=>x==null?undefined:x[k], o); }
+function setPath(o, p, v){
+  const ks = p.split('.'); let x = o;
+  ks.slice(0,-1).forEach((k,i)=>{ if (x[k]==null) x[k] = /^\d+$/.test(ks[i+1]) ? [] : {}; x = x[k]; });
+  x[ks[ks.length-1]] = v;
+}
+function P(path, label, type='text', ph=''){
+  const v = getPath(draft, path);
+  if (type==='checkbox') return `<label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-p="${path}" ${v?'checked':''} style="width:auto">${label}</label>`;
+  return `<label class="f">${label}<input type="${type}" data-p="${path}" value="${esc(v ?? '')}" placeholder="${esc(ph)}" ${type==='number'?'step="any"':''}></label>`;
+}
+const obj = (b,k) => (b[k] != null && b[k] !== '') ? Number(b[k]) : Number(state.settings[k]);
+
+/* ============================================================
+   1) SYNCHRONISATION VIA GITHUB
+   ============================================================ */
+const SYNC_KEY = 'immotrack-sync';
+function defaultSyncCfg(){
+  let owner = '', repo = '';
+  if (location.hostname.endsWith('github.io')){ owner = location.hostname.split('.')[0]; repo = location.pathname.split('/').filter(Boolean)[0] || ''; }
+  return { token:'', owner, repo, branch:'main', path:'data/biens.json' };
+}
+let syncCfg = Object.assign(defaultSyncCfg(), JSON.parse(localStorage.getItem(SYNC_KEY) || '{}'));
+let syncState = { status: syncCfg.token ? 'idle' : 'off', at:null, msg:'' , busy:false, again:false };
+let syncTimer = null;
+
+function b64enc(str){ const bytes = new TextEncoder().encode(str); let bin=''; for (let i=0;i<bytes.length;i+=8192) bin += String.fromCharCode.apply(null, bytes.subarray(i,i+8192)); return btoa(bin); }
+function b64dec(b){ const bin = atob(b.replace(/\s/g,'')); return new TextDecoder().decode(Uint8Array.from(bin, c=>c.charCodeAt(0))); }
+
+function ghUrl(){ return `https://api.github.com/repos/${syncCfg.owner}/${syncCfg.repo}/contents/${syncCfg.path}`; }
+function ghHeaders(){ return { 'Authorization':'Bearer '+syncCfg.token.trim(), 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' }; }
+async function ghGet(){
+  const r = await fetch(ghUrl()+'?ref='+encodeURIComponent(syncCfg.branch)+'&t='+Date.now(), { headers: ghHeaders(), cache:'no-store' });
+  if (r.status === 404) return { data:null, sha:null };
+  if (!r.ok) throw new Error(r.status===401 ? 'Jeton GitHub invalide ou expiré' : r.status===403 ? 'Accès refusé : vérifiez les droits du jeton (Contents : Read and write)' : 'Erreur GitHub '+r.status);
+  const j = await r.json();
+  let text = j.content ? b64dec(j.content) : '';
+  if (!text && j.sha){ // fichier > 1 Mo
+    const rb = await fetch(`https://api.github.com/repos/${syncCfg.owner}/${syncCfg.repo}/git/blobs/${j.sha}`, { headers: ghHeaders() });
+    text = b64dec((await rb.json()).content);
+  }
+  return { data: text ? JSON.parse(text) : null, sha: j.sha };
+}
+async function ghPut(text, sha){
+  const r = await fetch(ghUrl(), { method:'PUT', headers: ghHeaders(), body: JSON.stringify({
+    message: 'ImmoTrack : mise à jour des biens', content: b64enc(text), branch: syncCfg.branch, ...(sha?{sha}:{}) }) });
+  if (r.status === 409 || r.status === 422) { const e = new Error('conflit'); e.conflict = true; throw e; }
+  if (!r.ok) throw new Error(r.status===403||r.status===404 ? 'Écriture refusée : le jeton doit avoir « Contents : Read and write » sur ce dépôt' : 'Erreur GitHub '+r.status);
+  return (await r.json()).content.sha;
+}
+function canonical(st){
+  return JSON.stringify({ version:2, settings: st.settings, settingsUpdatedAt: st.settingsUpdatedAt || null,
+    deleted: st.deleted || {}, biens: [...st.biens].sort((a,b)=>a.id<b.id?-1:1) }, null, 2);
+}
+function mergeStates(a, b){
+  if (!b) return a;
+  const deleted = Object.assign({}, b.deleted || {});
+  for (const [id,d] of Object.entries(a.deleted || {})) if (!deleted[id] || d > deleted[id]) deleted[id] = d;
+  const map = new Map();
+  for (const x of [...b.biens, ...a.biens]){
+    const cur = map.get(x.id);
+    if (!cur || new Date(x.updatedAt) > new Date(cur.updatedAt)) map.set(x.id, x);
+  }
+  const biens = [...map.values()].filter(x => !deleted[x.id] || new Date(x.updatedAt) > new Date(deleted[x.id]));
+  const useA = new Date(a.settingsUpdatedAt || 0) >= new Date(b.settingsUpdatedAt || 0);
+  return { settings: useA ? a.settings : b.settings, settingsUpdatedAt: useA ? a.settingsUpdatedAt : b.settingsUpdatedAt, deleted, biens };
+}
+function scheduleSync(){
+  if (!syncCfg.token) return;
+  clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1200);
+}
+async function syncNow(){
+  if (!syncCfg.token || !syncCfg.owner || !syncCfg.repo){ syncState.status='off'; renderSyncStatus(); return; }
+  if (syncState.busy){ syncState.again = true; return; }
+  syncState.busy = true; syncState.status = 'busy'; renderSyncStatus();
+  try {
+    for (let attempt=0; attempt<3; attempt++){
+      const remote = await ghGet();
+      const remoteState = remote.data ? normalize(remote.data) : null;
+      const merged = mergeStates(state, remoteState);
+      const text = canonical(merged);
+      const changedLocal = canonical(state) !== text;
+      state = merged; localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      if (!remoteState || canonical(remoteState) !== text){
+        try { await ghPut(text, remote.sha); }
+        catch(e){ if (e.conflict && attempt<2) continue; throw e; }
+      }
+      if (changedLocal) refreshAfterSync();
+      break;
+    }
+    syncState.status = 'ok'; syncState.at = new Date(); syncState.msg = '';
+  } catch(e){
+    syncState.status = 'err'; syncState.msg = e.message || String(e);
+  }
+  syncState.busy = false; renderSyncStatus();
+  if (syncState.again){ syncState.again = false; scheduleSync(); }
+}
+function refreshAfterSync(){
+  renderFilters(); renderList();
+}
+function renderSyncStatus(){
+  const el = document.getElementById('syncStatus'); if (!el) return;
+  const s = syncState.status;
+  const map = {
+    off:  ['#9aa29d', 'Synchro désactivée'],
+    idle: ['#9aa29d', 'Synchro…'],
+    busy: ['#f2b84b', 'Synchronisation…'],
+    ok:   ['#4cc38a', 'Synchronisé ' + (syncState.at ? syncState.at.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : '')],
+    err:  ['#ff6b6b', 'Erreur de synchro']
+  }[s];
+  el.innerHTML = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${map[0]};margin-right:6px"></span>${map[1]}`;
+  el.title = s==='err' ? syncState.msg : s==='off' ? 'Cliquez pour activer la synchronisation entre vous deux' : 'Cliquez pour synchroniser maintenant';
+}
+function syncSettingsHtml(){
+  const c = syncCfg;
+  return `<h4 class="sec">Synchronisation automatique entre vous deux</h4>
+  <p class="hint">Les biens sont enregistrés dans le fichier <code>${esc(c.path)}</code> de votre dépôt GitHub. Chaque modification est envoyée automatiquement, et la liste se met à jour chez l'autre (vérification toutes les minutes).</p>
+  <details style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600">Comment obtenir le jeton GitHub (2 minutes)</summary>
+    <ol class="hint" style="margin-top:8px">
+      <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a></li>
+      <li><b>Token name</b> : ImmoTrack · <b>Expiration</b> : 1 an (ou plus)</li>
+      <li><b>Repository access</b> : « Only select repositories » → choisissez <b>${esc(c.repo||'votre dépôt')}</b></li>
+      <li><b>Permissions → Repository permissions → Contents</b> : <b>Read and write</b></li>
+      <li>Cliquez sur <b>Generate token</b>, copiez-le et collez-le ci-dessous.</li>
+    </ol>
+    <p class="hint">Le jeton reste uniquement dans ce navigateur. Noé peut utiliser le même (envoyez-le-lui en privé) ou créer le sien s'il a accès au dépôt.</p>
+  </details>
+  <div class="form">
+    <label class="f full">Jeton GitHub<input type="password" id="syTok" value="${esc(c.token)}" placeholder="github_pat_…" autocomplete="off"></label>
+    <label class="f">Propriétaire<input id="syOwner" value="${esc(c.owner)}"></label>
+    <label class="f">Dépôt<input id="syRepo" value="${esc(c.repo)}"></label>
+    <label class="f">Branche<input id="syBranch" value="${esc(c.branch)}"></label>
+    <label class="f">Fichier<input id="syPath" value="${esc(c.path)}"></label>
+  </div>
+  <p class="hint">🔒 Le dépôt du site est public : le fichier des biens l'est donc aussi. Pour garder votre liste privée, créez un second dépôt <b>privé</b> (ex : <code>immo-data</code>), donnez-lui accès dans le jeton, et indiquez son nom dans « Dépôt ».</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" onclick="testSync()">Enregistrer et synchroniser</button><span id="syMsg" class="hint" style="margin:0"></span></div>`;
+}
+function readSyncInputs(){
+  const g = id => (document.getElementById(id)?.value || '').trim();
+  if (!document.getElementById('syTok')) return;
+  const next = { token:g('syTok'), owner:g('syOwner'), repo:g('syRepo'), branch:g('syBranch')||'main', path:g('syPath')||'data/biens.json' };
+  const changed = JSON.stringify(next) !== JSON.stringify(syncCfg);
+  syncCfg = next; localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
+  if (!syncCfg.token) syncState.status = 'off';
+  else if (changed) syncState.status = 'idle';
+  renderSyncStatus();
+}
+async function testSync(){
+  readSyncInputs();
+  const m = document.getElementById('syMsg');
+  if (!syncCfg.token){ m.textContent = 'Collez un jeton pour activer la synchro.'; return; }
+  m.textContent = 'Synchronisation…';
+  await syncNow();
+  m.innerHTML = syncState.status==='ok' ? '<span style="color:var(--good)">✓ Synchronisation réussie</span>' : `<span style="color:var(--bad)">${esc(syncState.msg)}</span>`;
+}
+
+/* ============================================================
+   2) CHECKLIST DE VISITE
+   ============================================================ */
+const CHECKLIST = [
+  ['Structure & extérieur', [['toiture','Toiture / couverture'],['facade','Façade, fissures'],['murs','Murs porteurs, fondations'],['humidite','Humidité, infiltrations, moisissures'],['charpente','Charpente, combles']]],
+  ['Équipements', [['elec','Électricité (tableau, prises, terre)'],['plomberie','Plomberie, évacuations'],['chauffage','Chauffage, chaudière'],['eauchaude','Eau chaude'],['fenetres','Fenêtres, menuiseries'],['isolation','Isolation'],['vmc','Ventilation (VMC)']]],
+  ['Intérieur', [['sols','Sols'],['mursint','Murs & plafonds'],['cuisine','Cuisine'],['sdb','Salle de bain, WC'],['lumiere','Luminosité, exposition'],['bruit','Bruit, voisinage'],['rangements','Rangements']]],
+  ['Copropriété', [['charges','Montant des charges de copro'],['pvag','PV des 3 dernières AG'],['travauxvotes','Travaux votés ou à venir'],['fondstravaux','Fonds de travaux'],['communes','État des parties communes'],['impayes','Impayés dans la copro']]],
+  ['Environnement', [['parking','Stationnement'],['commerces','Commerces, écoles'],['transports','Transports'],['securite','Ambiance, sécurité du quartier']]],
+  ['Documents & vente', [['diags','Diagnostics (amiante, plomb, élec, gaz, termites)'],['tf','Montant de la taxe foncière'],['raison','Raison de la vente'],['liberation','Date de libération du bien'],['urbanisme','Urbanisme, servitudes']]]
+];
+const CK_STATES = [['ok','OK','#1f7a3f'],['warn','À surveiller','#d0752c'],['bad','Problème','#b42c2c']];
+function checkStats(b){
+  const s = { ok:0, warn:0, bad:0, total:0 };
+  const all = [...CHECKLIST.flatMap(c=>c[1].map(i=>i[0])), ...(b.customChecks||[]).map(c=>c.id)];
+  s.total = all.length;
+  for (const id of all){ const st = b.checklist?.[id]?.s; if (st) s[st]++; }
+  return s;
+}
+function checklistHtml(d){
+  const s = checkStats(d);
+  const row = (id,label,custom) => {
+    const cur = d.checklist?.[id] || {};
+    return `<div class="ck-row"><div class="ck-label">${esc(label)}${custom?` <a href="#" onclick="delCheck('${id}');return false" style="color:var(--muted);font-size:11px">retirer</a>`:''}</div>
+      <div class="ck-btns">${CK_STATES.map(([k,t,c])=>`<button class="${cur.s===k?'on':''}" style="${cur.s===k?`background:${c};border-color:${c};color:#fff`:''}" onclick="setCheck('${id}','${k}')">${t}</button>`).join('')}</div>
+      <input class="ck-com" data-p="checklist.${id}.c" value="${esc(cur.c||'')}" placeholder="Commentaire…"></div>`;
+  };
+  return `<div class="ck-stats"><span style="color:#1f7a3f">✔ ${s.ok} OK</span><span style="color:#d0752c">● ${s.warn} à surveiller</span><span style="color:#b42c2c">✖ ${s.bad} problème${s.bad>1?'s':''}</span><span style="color:var(--muted)">${s.total-s.ok-s.warn-s.bad} non vérifié${s.total-s.ok-s.warn-s.bad>1?'s':''}</span></div>
+  <p class="hint">À remplir pendant la visite, sur téléphone. Cliquez à nouveau sur un état pour l'effacer.</p>
+  ${CHECKLIST.map(([cat,items])=>`<h4 class="sec">${cat}</h4>${items.map(([id,l])=>row(id,l)).join('')}`).join('')}
+  <h4 class="sec">Points personnalisés</h4>
+  ${(d.customChecks||[]).map(c=>row(c.id,c.label,true)).join('')}
+  <div style="display:flex;gap:8px;margin-top:8px"><input id="newCheck" placeholder="Ajouter un point à vérifier…" onkeydown="if(event.key==='Enter')addCheck()"><button class="btn" onclick="addCheck()">Ajouter</button></div>`;
+}
+function setCheck(id, k){
+  draft.checklist = draft.checklist || {};
+  const cur = draft.checklist[id] || {};
+  cur.s = cur.s === k ? null : k; draft.checklist[id] = cur; renderEditor();
+}
+function addCheck(){
+  const v = document.getElementById('newCheck').value.trim(); if (!v) return;
+  draft.customChecks = draft.customChecks || []; draft.customChecks.push({ id:'x'+Date.now().toString(36), label:v }); renderEditor();
+}
+function delCheck(id){ draft.customChecks = draft.customChecks.filter(c=>c.id!==id); if (draft.checklist) delete draft.checklist[id]; renderEditor(); }
+
+/* ============================================================
+   3) OFFRE MAX
+   ============================================================ */
+function offreMax(b){
+  const c = calc(b);
+  const nf = 1 + n(b.fraisNotairePct)/100;
+  const fixed = n(b.fraisAgence) + c.travaux + c.imprevus + n(b.fraisDivers);
+  const toPrix = C => C == null || !isFinite(C) ? null : Math.max(0, (C - fixed)/nf);
+  const res = [];
+  const NOI = c.loyersEncaisses - c.chargesLoc;
+  if (b.strategie !== 'revente' && n(b.loyer) > 0){
+    const tR = obj(b,'objRendNet');
+    if (tR > 0) res.push({ k:'rend', label:`Rendement net ≥ ${String(tR).replace('.',',')} %`, prix: toPrix(NOI/(tR/100)) });
+    const r = n(b.taux)/100/12, N = n(b.dureeAns)*12;
+    const k = N ? (r ? r/(1-Math.pow(1+r,-N)) : 1/N) : 0;
+    const tCF = obj(b,'objCashflow');
+    if (k) res.push({ k:'cf', label:`Cash-flow ≥ ${eur(tCF)} / mois`, prix: toPrix((NOI/12 - tCF)/k + n(b.apport)) });
+  }
+  if (b.strategie !== 'location' && n(b.prixRevente) > 0){
+    const PR = n(b.prixRevente), fv = PR*n(b.fraisVentePct)/100, mois = n(b.dureeOpMois);
+    const j = n(b.taux)/100/12*mois;
+    const cp = (n(b.taxeFonciere)+n(b.chargesAn)+n(b.assurance))*mois/12;
+    const base = PR - fv - cp + n(b.apport)*j;
+    const M = obj(b,'objMarge'), p = obj(b,'objMargePct')/100;
+    const C = Math.min((base - M)/(1+j), base/(1+j+p));
+    res.push({ k:'marge', label:`Marge ≥ ${eur(M)} et ≥ ${String(obj(b,'objMargePct')).replace('.',',')} % du coût`, prix: toPrix(C) });
+  }
+  const vals = res.map(x=>x.prix).filter(x=>x!=null);
+  const best = vals.length ? Math.min(...vals) : null;
+  const ref = n(b.prixAffiche) || n(b.prixNegocie);
+  return { lignes: res, best, ref, nego: best!=null && ref ? (best-ref)/ref*100 : null };
+}
+function negoHtml(d){
+  const o = offreMax(d);
+  const s = state.settings;
+  return `<p class="hint">Indiquez vos objectifs : l'outil calcule le <b>prix d'achat maximum</b> à proposer pour les atteindre, travaux et frais compris. Laissez vide pour utiliser les objectifs par défaut (Paramètres).</p>
+  <div class="form">
+    ${d.strategie!=='revente'?P('objRendNet','Rendement net visé (%)','number',s.objRendNet)+P('objCashflow','Cash-flow mensuel visé (€)','number',s.objCashflow):''}
+    ${d.strategie!=='location'?P('objMarge','Marge minimum (€)','number',s.objMarge)+P('objMargePct','Marge minimum (% du coût total)','number',s.objMargePct):''}
+  </div>
+  <div id="negoRes">${negoResult(o)}</div>`;
+}
+function negoResult(o){
+  if (!o.lignes.length) return `<div class="hint" style="margin-top:14px">Renseignez ${draft.strategie==='revente'?'le prix de revente estimé (onglet Revente)':draft.strategie==='location'?'le loyer (onglet Location)':'le loyer et/ou le prix de revente'} pour calculer l'offre max.</div>`;
+  const row = x => {
+    const diff = x.prix!=null && o.ref ? (x.prix-o.ref)/o.ref*100 : null;
+    return `<tr><td>${x.label}</td><td class="num"><b>${eur(x.prix)}</b></td><td class="num ${diff==null?'':diff>=0?'pos':'neg'}">${diff==null?'—':(diff>=0?'+':'')+pct(diff)}</td></tr>`;
+  };
+  const ok = o.nego != null && o.nego >= 0;
+  return `<table class="notes-table" style="margin-top:14px"><thead><tr><th>Objectif</th><th class="num">Prix max</th><th class="num">vs prix affiché</th></tr></thead><tbody>${o.lignes.map(row).join('')}</tbody></table>
+  <div class="result-box ${ok?'':'bad'}" style="margin-top:14px">Offre max conseillée : <b>${eur(o.best)}</b>${o.ref?`<br>${ok?`✅ Le prix affiché (${eur(o.ref)}) permet déjà d'atteindre tous vos objectifs.`:`Il faut négocier d'au moins <b>${pct(-o.nego)}</b> (soit ${eur(o.ref-o.best)}) par rapport au prix affiché (${eur(o.ref)}).`}`:''}</div>
+  <p class="hint">Calcul avant impôts, avec le financement, les travaux et les charges renseignés dans la fiche. La valeur retenue est la plus prudente des objectifs.</p>`;
+}
+
+/* ============================================================
+   4) FISCALITÉ SIMPLIFIÉE
+   ============================================================ */
+const REGIMES_LOC = [['ir_reel','Location nue (nom propre ou SCI à l\'IR, régime réel)'],['lmnp','Location meublée LMNP (régime réel)'],['sci_is','SCI à l\'IS']];
+const REGIMES_REV = [['particulier','Particulier ou SCI à l\'IR (plus-value immobilière)'],['sci_is','SCI à l\'IS'],['mdb','Marchand de biens (IS + TVA sur marge)']];
+const IS = base => base <= 0 ? 0 : base <= 42500 ? base*0.15 : 42500*0.15 + (base-42500)*0.25;
+function interetsAn1(emprunt, taux, mensualite){
+  let cap = emprunt, tot = 0; const r = taux/100/12;
+  for (let i=0;i<12 && cap>0;i++){ const it = cap*r; tot += it; cap -= (mensualite - it); }
+  return tot;
+}
+function fisc(b){
+  const c = calc(b), s = state.settings, tmi = n(s.tmi);
+  const out = {};
+  if (n(b.loyer) > 0 && c.coutTotal > 0){
+    const reg = b.regimeLoc || s.regimeLoc;
+    const interets = interetsAn1(c.emprunt, n(b.taux), c.mensualite);
+    const amort = (c.prixAchat + c.notaire)*0.85/30 + (c.travaux + c.imprevus)/15;
+    const revenu = c.loyersEncaisses - c.chargesLoc - interets;
+    let base, impot, note;
+    if (reg === 'ir_reel'){ base = revenu; impot = Math.max(0,base)*(tmi+17.2)/100;
+      note = base<0 ? 'Déficit foncier : imputable sur vos autres revenus (jusqu\'à 10 700 €/an), donc pas d\'impôt sur ce bien.' : `Revenus fonciers taxés à votre TMI (${tmi} %) + 17,2 % de prélèvements sociaux.`; }
+    else if (reg === 'lmnp'){ base = revenu - amort; impot = Math.max(0,base)*(tmi+17.2)/100;
+      note = `Amortissements déduits (~${eur(amort)}/an) : souvent 0 € d'impôt les premières années. Attention, depuis 2025 les amortissements sont réintégrés dans la plus-value à la revente.`; }
+    else { base = revenu - amort; impot = IS(base);
+      note = `IS à 15 % jusqu'à 42 500 € de bénéfice, 25 % au-delà, après amortissements (~${eur(amort)}/an). Les dividendes versés aux associés sont taxés en plus (30 %).`; }
+    out.loc = { reg, interets, amort, base, impot, note, cfNet: c.cashflow - impot/12, rendNetNet: (c.loyersEncaisses - c.chargesLoc - impot)/c.coutTotal*100 };
+  }
+  if (n(b.prixRevente) > 0 && c.coutTotal > 0){
+    const reg = b.regimeRev || s.regimeRev;
+    let impot, note, tva = 0;
+    if (reg === 'particulier'){
+      const acq = c.prixAchat + Math.max(c.notaire + n(b.fraisAgence), c.prixAchat*0.075) + c.travaux + c.imprevus;
+      const pv = n(b.prixRevente) - c.fraisVente - acq;
+      impot = Math.max(0,pv)*0.362;
+      note = 'Plus-value taxée à 36,2 % (19 % + 17,2 %) sans abattement avant 6 ans de détention. Travaux déductibles seulement s\'ils sont faits par des entreprises (factures). ⚠️ Des achats-reventes répétés peuvent être requalifiés en activité de marchand de biens.';
+    } else if (reg === 'sci_is'){
+      impot = IS(c.marge); note = 'Marge soumise à l\'IS (15 % puis 25 %). Les dividendes versés aux associés sont taxés en plus (30 %).';
+    } else {
+      tva = Math.max(0, n(b.prixRevente) - c.prixAchat)*20/120;
+      impot = tva + IS(c.marge - tva);
+      note = `TVA sur marge (~${eur(tva)}) + IS sur le reste. Régime marchand de biens : frais de notaire réduits possibles (~3 %) si revente sous 5 ans — modifiez le % de notaire dans l'onglet Achat.`;
+    }
+    out.rev = { reg, impot, tva, note, margeNette: c.marge - impot, margeNettePct: (c.marge - impot)/c.coutTotal*100 };
+  }
+  return out;
+}
+function fiscLocHtml(d){
+  const f = fisc(d).loc;
+  return `<h4 class="sec">Fiscalité (estimation année 1)</h4>
+  <div class="form"><label class="f">Régime<select data-p="regimeLoc" data-rr="1">${REGIMES_LOC.map(([k,t])=>`<option value="${k}" ${(d.regimeLoc||state.settings.regimeLoc)===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
+  ${f ? `<div class="result-box ${f.cfNet<0?'bad':''}">Impôt estimé : <b>${eur(f.impot)}</b> / an · Cash-flow après impôt : <b>${eur(f.cfNet)}</b> / mois · Rendement net-net : <b>${pct(f.rendNetNet)}</b>
+    <div class="hint" style="margin:6px 0 0">Intérêts année 1 : ${eur(f.interets)}. ${f.note}</div></div>` : ''}
+  <p class="hint">Estimation simplifiée, à valider avec un expert-comptable. Votre TMI se règle dans Paramètres (${state.settings.tmi} %).</p>`;
+}
+function fiscRevHtml(d){
+  const f = fisc(d).rev;
+  return `<h4 class="sec">Fiscalité de l'opération</h4>
+  <div class="form"><label class="f">Structure<select data-p="regimeRev" data-rr="1">${REGIMES_REV.map(([k,t])=>`<option value="${k}" ${(d.regimeRev||state.settings.regimeRev)===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
+  ${f ? `<div class="result-box ${f.margeNette<0?'bad':''}">Impôts estimés : <b>${eur(f.impot)}</b> · Marge après impôts : <b>${eur(f.margeNette)}</b> (${pct(f.margeNettePct)} du coût)
+    <div class="hint" style="margin:6px 0 0">${f.note}</div></div>` : ''}
+  <p class="hint">Estimation simplifiée, à valider avec un expert-comptable ou votre notaire.</p>`;
+}
+
+/* ============================================================
+   5) GÉOLOCALISATION, CARTE ET PRIX DU MARCHÉ (DVF)
+   ============================================================ */
+async function geocodeQuery(q){
+  const e = encodeURIComponent(q);
+  for (const url of [`https://data.geopf.fr/geocodage/search?q=${e}&limit=1`, `https://api-adresse.data.gouv.fr/search/?q=${e}&limit=1`]){
+    try {
+      const r = await fetch(url); if (!r.ok) continue;
+      const f = (await r.json()).features?.[0]; if (!f) continue;
+      return { lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], insee: f.properties.citycode, geoLabel: f.properties.label, geoType: f.properties.type };
+    } catch(e){}
+  }
+  return null;
+}
+function geoQuery(b){ return [b.adresse, b.ville].filter(Boolean).join(' ').trim(); }
+async function localiser(){
+  const q = geoQuery(draft); const m = document.getElementById('geoMsg');
+  if (!q){ if (m) m.textContent = 'Renseignez la ville et/ou l\'adresse.'; return; }
+  if (m) m.textContent = 'Recherche…';
+  const g = await geocodeQuery(q);
+  if (!draft) return;
+  if (!g){ if (m) m.textContent = 'Adresse introuvable.'; return; }
+  Object.assign(draft, g); renderEditor(); toast('Bien localisé : ' + g.geoLabel);
+}
+async function geocodeBienInState(id){
+  const b = state.biens.find(x=>x.id===id); if (!b || b.lat || !geoQuery(b)) return;
+  const g = await geocodeQuery(geoQuery(b)); if (!g) return;
+  const cur = state.biens.find(x=>x.id===id); if (!cur) return;
+  Object.assign(cur, g); save(); if (ui.view==='map') renderList();
+}
+async function localiserTous(){
+  const todo = state.biens.filter(b=>!b.lat && geoQuery(b));
+  toast(`Localisation de ${todo.length} bien(s)…`);
+  for (const b of todo){ await geocodeBienInState(b.id); }
+  renderList(); toast('Localisation terminée');
+}
+function geoBlockHtml(d){
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+    <button class="btn sm" onclick="localiser()">📍 Localiser sur la carte</button>
+    <span class="hint" id="geoMsg" style="margin:0">${d.lat?`Position : ${esc(d.geoLabel||'')} ${d.geoType==='municipality'?'(centre de la commune — ajoutez la rue pour plus de précision)':''}`:'Pas encore localisé'}</span></div>`;
+}
+
+let leafletP = null, mapObj = null;
+function loadLeaflet(){
+  if (window.L) return Promise.resolve();
+  if (leafletP) return leafletP;
+  leafletP = new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel='stylesheet'; css.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s);
+  });
+  return leafletP;
+}
+async function renderMap(arr){
+  const el = $('#list');
+  const sans = arr.filter(b=>!b.lat);
+  el.innerHTML = `${sans.length?`<div class="hint" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${sans.length} bien(s) sans position sur la carte. <button class="btn sm" onclick="localiserTous()">📍 Les localiser automatiquement</button></div>`:''}<div id="map"></div>`;
+  try { await loadLeaflet(); } catch(e){ document.getElementById('map').innerHTML = '<div class="empty">Impossible de charger la carte (connexion internet ?).</div>'; return; }
+  if (mapObj){ mapObj.remove(); mapObj = null; }
+  const mapEl = document.getElementById('map'); if (!mapEl) return;
+  mapObj = L.map(mapEl).setView([49.2583, 4.0317], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap' }).addTo(mapObj);
+  const pts = [];
+  arr.filter(b=>b.lat).forEach(b=>{
+    const s = score(b), c = calc(b);
+    const icon = L.divIcon({ className:'', html:`<div class="pin" style="background:${scoreColor(s)}">${s==null?'–':sc(s)}</div>`, iconSize:[36,36], iconAnchor:[18,18] });
+    L.marker([b.lat,b.lon], { icon }).addTo(mapObj).bindPopup(`<b>${esc(b.titre||'Sans titre')}</b><br>${esc(lbl(STATUTS,b.statut))} · ${eur(c.prixAchat)}${b.surface?' · '+esc(b.surface)+' m²':''}<br>${b.dpe?'DPE '+dpeBadge(b.dpe)+' ':''}<br><a href="#" onclick="openEditor('${b.id}');return false">Ouvrir la fiche →</a>`);
+    pts.push([b.lat,b.lon]);
+  });
+  if (pts.length) mapObj.fitBounds(pts, { padding:[40,40], maxZoom:15 });
+}
+
+/* --- Prix du marché : ventes réelles DVF (data.gouv.fr) --- */
+const dvfCache = {};
+function parseCsv(text){
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i=0;i<text.length;i++){
+    const ch = text[i];
+    if (q){ if (ch==='"'){ if (text[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=ch; }
+    else if (ch==='"') q = true;
+    else if (ch===','){ row.push(cur); cur=''; }
+    else if (ch==='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; }
+    else if (ch!=='\r') cur+=ch;
+  }
+  if (cur || row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+async function dvfYear(insee, y){
+  const key = insee+'-'+y; if (dvfCache[key]) return dvfCache[key];
+  const dep = insee.startsWith('97') ? insee.slice(0,3) : insee.slice(0,2);
+  const r = await fetch(`https://files.data.gouv.fr/geo-dvf/latest/csv/${y}/communes/${dep}/${insee}.csv`);
+  if (!r.ok) return dvfCache[key] = [];
+  const rows = parseCsv(await r.text()); const h = rows.shift(); const ix = k => h.indexOf(k);
+  const I = { id:ix('id_mutation'), nat:ix('nature_mutation'), val:ix('valeur_fonciere'), type:ix('type_local'), surf:ix('surface_reelle_bati'), lat:ix('latitude'), lon:ix('longitude'), date:ix('date_mutation'), pieces:ix('nombre_pieces_principales') };
+  const muts = new Map();
+  for (const r of rows){
+    if (r.length < h.length - 2) continue;
+    const id = r[I.id]; let m = muts.get(id);
+    if (!m){ m = { nat:r[I.nat], val:Number(r[I.val]), date:r[I.date], locaux:[] }; muts.set(id, m); }
+    if (r[I.type]==='Appartement' || r[I.type]==='Maison') m.locaux.push({ type:r[I.type], surf:Number(r[I.surf]), lat:Number(r[I.lat]), lon:Number(r[I.lon]), pieces:Number(r[I.pieces]) });
+  }
+  const ventes = [];
+  for (const m of muts.values()){
+    if (m.nat !== 'Vente' || m.locaux.length !== 1 || !m.val) continue;
+    const l = m.locaux[0]; if (!(l.surf >= 10)) continue;
+    const pm2 = m.val / l.surf; if (pm2 < 300 || pm2 > 20000) continue;
+    ventes.push({ type:l.type, pm2, lat:l.lat, lon:l.lon, date:m.date, surf:l.surf, prix:m.val, pieces:l.pieces });
+  }
+  return dvfCache[key] = ventes;
+}
+function distM(a,b,c,d){ const R=6371000, toR=x=>x*Math.PI/180; const dLat=toR(c-a), dLon=toR(d-b); const h=Math.sin(dLat/2)**2+Math.cos(toR(a))*Math.cos(toR(c))*Math.sin(dLon/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+function quant(arr, p){ const s=[...arr].sort((a,b)=>a-b); const i=(s.length-1)*p, lo=Math.floor(i); return s[lo] + (s[Math.ceil(i)]-s[lo])*(i-lo); }
+async function marcheDvf(){
+  const m = document.getElementById('dvfMsg');
+  const say = t => { if (m) m.innerHTML = t; };
+  if (!draft.insee){
+    say('Localisation du bien…');
+    const g = await geocodeQuery(geoQuery(draft));
+    if (!draft) return;
+    if (!g){ say('Renseignez la ville (onglet Infos) pour comparer au marché.'); return; }
+    Object.assign(draft, g);
+  }
+  say('Téléchargement des ventes réelles (DVF)…');
+  const Y = new Date().getFullYear();
+  let ventes = [];
+  try {
+    for (const y of [Y-1, Y-2, Y-3]) ventes = ventes.concat(await dvfYear(draft.insee, y));
+  } catch(e){ say(`Impossible de télécharger les données DVF depuis ce navigateur. ${dvfLink(draft)} et saisissez le prix au m² du marché ci-dessous.`); return; }
+  if (!draft) return;
+  const typ = ['Appartement','Maison'].includes(draft.type) ? draft.type : null;
+  if (typ) ventes = ventes.filter(v=>v.type===typ);
+  let scope = 'dans la commune', sel = ventes;
+  if (draft.lat && draft.geoType !== 'municipality'){
+    for (const r of [500, 1000, 2000]){
+      const near = ventes.filter(v=>v.lat && distM(draft.lat,draft.lon,v.lat,v.lon) <= r);
+      if (near.length >= 12){ sel = near; scope = `à moins de ${r>=1000?(r/1000)+' km':r+' m'}`; break; }
+    }
+  }
+  if (sel.length < 3){ say(`Pas assez de ventes trouvées. ${dvfLink(draft)}.`); return; }
+  const p = sel.map(v=>v.pm2);
+  draft.dvf = { median: quant(p,.5), q1: quant(p,.25), q3: quant(p,.75), n: sel.length, scope, type: typ || 'logements', annees: `${Y-3}–${Y-1}`, date: new Date().toISOString() };
+  renderEditor(); toast('Prix du marché mis à jour');
+}
+function dvfLink(b){
+  const u = b.lat ? `https://explore.data.gouv.fr/fr/immobilier?onglet=carte&filtre=tous&lat=${b.lat}&lng=${b.lon}&zoom=16` : 'https://explore.data.gouv.fr/fr/immobilier';
+  return `<a href="${u}" target="_blank" rel="noopener">Consultez les ventes sur la carte officielle ↗</a>`;
+}
+function prixMarche(b){ return b.dvf?.median || n(b.prixM2Marche) || null; }
+function ecartMarche(b){ const pm = prixMarche(b), c = calc(b); return pm && c.prixM2 ? (c.prixM2 - pm)/pm*100 : null; }
+function marcheHtml(d){
+  const c = calc(d), pm = prixMarche(d), ec = ecartMarche(d);
+  const dv = d.dvf;
+  return `<h4 class="sec">Prix du marché (ventes réelles)</h4>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+    <button class="btn sm" onclick="marcheDvf()">📊 Comparer aux ventes réelles du quartier (DVF)</button>
+    <span class="hint" id="dvfMsg" style="margin:0"></span></div>
+  ${dv?`<div class="result-box" style="background:#eef3fb">Ventes de ${esc(dv.type.toLowerCase())} ${esc(dv.scope)} (${dv.annees}, ${dv.n} ventes) : médiane <b>${eur(dv.median)}/m²</b> · la moitié des ventes entre ${eur(dv.q1)} et ${eur(dv.q3)}/m².</div>`:''}
+  <div class="form" style="margin-top:10px">${F('prixM2Marche','Prix au m² du marché (saisie manuelle si besoin)','number')}</div>
+  ${pm && c.prixM2 ? `<div class="result-box ${ec>10?'bad':''}">Ce bien : <b>${eur(c.prixM2)}/m²</b> → <b>${ec>=0?'+':''}${pct(ec)}</b> ${ec>=0?'au-dessus':'en dessous'} du marché (${eur(pm)}/m²).
+    ${ec>5?`<br>Argument de négociation : au prix du marché, ce bien vaudrait ~${eur(pm*n(d.surface))}.`:''}
+    ${d.strategie!=='location' && n(d.surface)?`<br>Revente au prix du marché : ~${eur(pm*n(d.surface))} (un bien rénové se vend souvent au-dessus de la médiane). <a href="#" onclick="draft.prixRevente=Math.round(${pm*n(d.surface)}/1000)*1000;renderEditor();return false">Utiliser comme prix de revente</a>`:''}</div>` : ''}
+  <p class="hint">Source : DVF (DGFiP), ventes enregistrées par les notaires, publiées sur data.gouv.fr.</p>`;
+}
+
+/* ============================================================
+   6) SUIVI APRÈS ACHAT
+   ============================================================ */
+const DEVIS_ST = ['À demander','Reçu','Signé','Payé'];
+function suiviHtml(d){
+  const S = d.suivi || {};
+  const devis = S.devis || [];
+  const c = calc(d);
+  const signes = devis.filter(x=>['Signé','Payé'].includes(x.statut)).reduce((s,x)=>s+n(x.montant),0);
+  const payes = devis.reduce((s,x)=>s+n(x.paye),0);
+  let html = `<p class="hint">Pour suivre le bien une fois acheté : chantier, location, revente.</p>
+  <h4 class="sec">Chantier · devis et factures</h4>
+  <div class="dv-row hdr"><span>Poste</span><span>Artisan</span><span>Montant devis</span><span>Déjà payé</span><span>Statut</span><span></span></div>
+  ${devis.map((x,i)=>`<div class="dv-row">
+    <input data-p="suivi.devis.${i}.poste" value="${esc(x.poste||'')}" placeholder="ex : Électricité">
+    <input data-p="suivi.devis.${i}.artisan" value="${esc(x.artisan||'')}" placeholder="Entreprise">
+    <input type="number" step="any" data-p="suivi.devis.${i}.montant" value="${esc(x.montant??'')}" placeholder="0">
+    <input type="number" step="any" data-p="suivi.devis.${i}.paye" value="${esc(x.paye??'')}" placeholder="0">
+    <select data-p="suivi.devis.${i}.statut" data-rr="1">${DEVIS_ST.map(s=>`<option ${x.statut===s?'selected':''}>${s}</option>`).join('')}</select>
+    <button class="x" onclick="draft.suivi.devis.splice(${i},1);renderEditor()">✕</button></div>`).join('')}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+    <button class="btn sm" onclick="addDevis()">+ Ajouter un devis</button>
+    ${(d.travaux||[]).length?`<button class="btn sm" onclick="devisFromTravaux()">+ Créer depuis les postes de rénovation</button>`:''}
+  </div>
+  <div class="total-line"><span>Budget travaux prévu (avec imprévus)</span><span>${eur(c.travaux+c.imprevus)}</span></div>
+  <div class="total-line"><span>Devis signés</span><span class="${signes>c.travaux+c.imprevus?'neg':''}">${eur(signes)}${c.travaux+c.imprevus?` (${pct(signes/(c.travaux+c.imprevus)*100)} du budget)`:''}</span></div>
+  <div class="total-line"><span>Déjà payé</span><span>${eur(payes)}</span></div>`;
+  if (d.strategie !== 'revente'){
+    const loyers = S.loyers || [];
+    const recus = loyers.filter(l=>l.recu).reduce((s,l)=>s+n(l.montant),0);
+    html += `<h4 class="sec">Location</h4>
+    <div class="form">${P('suivi.locataire.nom','Locataire')}${P('suivi.locataire.entree','Date d\'entrée','date')}${P('suivi.locataire.loyer','Loyer réel (€)','number')}${P('suivi.locataire.depot','Dépôt de garantie (€)','number')}</div>
+    <h4 class="sec">Loyers encaissés</h4>
+    ${loyers.map((l,i)=>`<div class="ly-row"><input type="month" data-p="suivi.loyers.${i}.mois" value="${esc(l.mois||'')}"><input type="number" step="any" data-p="suivi.loyers.${i}.montant" value="${esc(l.montant??'')}"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-p="suivi.loyers.${i}.recu" data-rr="1" ${l.recu?'checked':''} style="width:auto">Reçu</label><button class="x" onclick="draft.suivi.loyers.splice(${i},1);renderEditor()">✕</button></div>`).join('')}
+    <button class="btn sm" onclick="addLoyer()">+ Ajouter le mois suivant</button>
+    <div class="total-line"><span>Total encaissé</span><span>${eur(recus)} · ${loyers.filter(l=>!l.recu).length} en attente</span></div>`;
+  }
+  if (d.strategie !== 'location'){
+    const v = S.vente || {};
+    const coutReel = c.prixAchat + c.notaire + n(d.fraisAgence) + n(d.fraisDivers) + (payes || signes || (c.travaux + c.imprevus));
+    const margeReelle = n(v.prix) ? n(v.prix) - n(v.frais) - coutReel - n(v.portage) : null;
+    html += `<h4 class="sec">Revente réelle</h4>
+    <div class="form">${P('suivi.vente.prix','Prix de vente réel (€)','number')}${P('suivi.vente.date','Date de vente','date')}${P('suivi.vente.frais','Frais de vente réels (€)','number')}${P('suivi.vente.portage','Frais de portage réels (intérêts, charges) (€)','number')}</div>
+    ${margeReelle!=null?`<div class="result-box ${margeReelle<0?'bad':''}">Marge réelle avant impôts : <b>${eur(margeReelle)}</b> (prévue : ${eur(c.marge)})</div>`:''}`;
+  }
+  return html;
+}
+function addDevis(){ draft.suivi = draft.suivi || {}; (draft.suivi.devis = draft.suivi.devis || []).push({ statut:'À demander' }); renderEditor(); }
+function devisFromTravaux(){
+  draft.suivi = draft.suivi || {}; draft.suivi.devis = draft.suivi.devis || [];
+  draft.travaux.forEach(t=>{ if (!draft.suivi.devis.some(x=>x.poste===t.poste)) draft.suivi.devis.push({ poste:t.poste, statut:'À demander' }); });
+  renderEditor();
+}
+function addLoyer(){
+  draft.suivi = draft.suivi || {}; const L = draft.suivi.loyers = draft.suivi.loyers || [];
+  let mois;
+  const last = L[L.length-1]?.mois;
+  if (last){ const [y,m] = last.split('-').map(Number); const d = new Date(y, m, 1); mois = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  else { const d = new Date(); mois = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+  L.push({ mois, montant: n(draft.suivi.locataire?.loyer) || n(draft.loyer) || null, recu:false }); renderEditor();
+}
+
 /* ---------- init ---------- */
 function renderFilters(){
   $('#fStatut').innerHTML = `<option value="">Tous les statuts</option><option value="actifs">En cours (hors acheté/abandonné)</option>${STATUTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}`;
@@ -936,7 +1565,9 @@ document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => {
 $('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEditor(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
 
-load().then(()=>{ renderAll(); handleHash(); });
+load().then(()=>{ renderAll(); handleHash(); renderSyncStatus(); if (syncCfg.token) syncNow(); });
+setInterval(()=>{ if (syncCfg.token && document.visibilityState==='visible' && !syncState.busy) syncNow(); }, 60000);
+document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && syncCfg.token) syncNow(); });
 window.addEventListener('hashchange', handleHash);
 </script>
 </body>
