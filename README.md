@@ -1,4 +1,4 @@
-# ImmoTrack · Noé & Enzo
+# ImmoTrack
 
 Outil simple pour suivre les biens immobiliers qu'on repère, pour de la **location** comme pour de l'**achat-revente**.
 
