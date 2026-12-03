@@ -150,6 +150,12 @@ h4.sec:first-child{margin-top:0}
 }
 .notes-table .num{text-align:right}
 #fiscRes h4.sec:first-child{margin-top:22px}
+.menu{position:relative}
+.menu-list{display:none;position:absolute;right:0;top:calc(100% + 6px);background:#fff;color:var(--ink);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px;min-width:240px;z-index:30}
+.menu.open .menu-list{display:block}
+.menu-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:7px;cursor:pointer;font-weight:500}
+.menu-list button:hover{background:#f1f3ef}
+.menu-list hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -167,10 +173,16 @@ h4.sec:first-child{margin-top:0}
   <h1>ImmoTrack</h1>
   <div class="spacer"></div>
   <span class="sync" id="syncStatus" onclick="syncNow()"></span>
-  <button class="btn ghost" id="btnSettings">Paramètres</button>
-  <button class="btn ghost" id="btnImport">Importer</button>
-  <button class="btn ghost" id="btnExport">Exporter JSON</button>
-  <button class="btn ghost" id="btnCsv">Exporter CSV</button>
+  <div class="menu" id="menu">
+    <button class="btn ghost" id="btnMenu" aria-haspopup="true">Menu ▾</button>
+    <div class="menu-list" role="menu">
+      <button id="btnSettings" role="menuitem">⚙️ Paramètres</button>
+      <hr>
+      <button id="btnImport" role="menuitem">📥 Importer</button>
+      <button id="btnExport" role="menuitem">💾 Exporter (JSON)</button>
+      <button id="btnCsv" role="menuitem">📊 Exporter pour Excel (CSV)</button>
+    </div>
+  </div>
   <button class="btn primary" id="btnNew">+ Nouveau bien</button>
   <input type="file" id="fileImport" accept=".json,application/json" hidden>
 </header>
@@ -1682,6 +1694,8 @@ function renderFilters(){
 function renderAll(){ renderFilters(); renderList(); }
 
 $('#btnNew').onclick = () => openEditor();
+$('#btnMenu').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle('open'); };
+document.addEventListener('click', e => { if (!e.target.closest('#btnMenu')) $('#menu').classList.remove('open'); });
 $('#btnSettings').onclick = openSettings;
 $('#btnExport').onclick = exportJson;
 $('#btnCsv').onclick = exportCsv;
