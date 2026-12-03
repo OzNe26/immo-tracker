@@ -788,6 +788,40 @@ async function fetchPreview(manual){
 // Bouton à glisser dans la barre de favoris : s'exécute SUR la page de l'annonce
 // (dans votre navigateur, donc pas bloqué) et envoie les infos à ImmoTrack.
 function bookmarkletSource(){
+  var APP='__APP__';
+  /* ---- MoteurImmo : ajoute un bouton « + ImmoTrack » sur chaque annonce ---- */
+  if(/moteurimmo\.fr$/.test(location.hostname)){
+    var grab=function(box){
+      var num=function(t){var x=String(t||'').replace(/[\s  ]/g,'').replace(',','.').match(/\d+(\.\d+)?/);return x?+x[0]:null;};
+      var T=function(sel){var e=box.querySelector(sel);return e?e.textContent.trim():'';};
+      var d={};
+      d.titre=T('.property-top-title');
+      var leaves=[].filter.call(box.querySelectorAll('*'),function(x){return x.children.length===0;});
+      var pr=leaves.filter(function(x){return /^\d[\d\s  ]*€$/.test(x.textContent.trim())&&!/sub|tag/.test(String(x.className));})[0];
+      if(pr)d.prixAffiche=num(pr.textContent);
+      [].forEach.call(box.querySelectorAll('.prop-chip-topline'),function(c){
+        var v=num((c.querySelector('.prop-chip-value')||{}).textContent),u=(c.querySelector('.prop-chip-unit')||{}).textContent||'',sv=c.querySelector('svg'),ic=sv?sv.getAttribute('data-icon'):'';
+        if(/m²/.test(u)&&d.surface==null)d.surface=v; if(ic==='couch')d.pieces=v;});
+      d.ville=T('.city');var ce=box.querySelector('.city'),cpm=ce&&ce.parentElement?ce.parentElement.textContent.match(/\d{5}/):null;if(cpm)d.adresse=cpm[0];
+      d.typeLabel=T('.property-title-tag.is-category');
+      var dp=T('.is-dpe').match(/\b[A-G]\b/g)||[];if(dp.length==1)d.dpe=dp[0];
+      var img=box.querySelector('img.carousel-image');if(img)d.photos=[img.currentSrc||img.src];
+      var links=[].map.call(box.querySelectorAll('a[href^="http"]'),function(a){return a.href;}).filter(function(h){return !/google\.|moteurimmo/.test(h);});
+      d.lien=(links.filter(function(h){return /leboncoin\.fr/.test(h);})[0]||links[0]||'').split('?')[0];
+      var desc=leaves.filter(function(x){return x.closest('.property-tabpanel');}).sort(function(a,b){return b.textContent.length-a.textContent.length;})[0];
+      if(desc&&desc.textContent.length>80)d.descriptionAnnonce=desc.textContent.trim().slice(0,1500);
+      return d;
+    };
+    var add=function(){[].forEach.call(document.querySelectorAll('.box.property:not([data-it])'),function(box){
+      box.setAttribute('data-it','1');if(getComputedStyle(box).position==='static')box.style.position='relative';
+      var b=document.createElement('button');b.textContent='+ ImmoTrack';
+      b.style.cssText='position:absolute;top:8px;right:8px;z-index:20;background:#1f6f54;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)';
+      b.onclick=function(e){e.preventDefault();e.stopPropagation();window.open(APP+'#add='+encodeURIComponent(JSON.stringify(grab(box))),'_blank');b.textContent='✓ Envoyé';b.style.background='#5c9a3a';};
+      box.appendChild(b);});};
+    add();
+    if(!window.__itObs){window.__itObs=new MutationObserver(add);window.__itObs.observe(document.body,{childList:true,subtree:true});}
+    return;
+  }
   var d={lien:location.href.split('?')[0].split('#')[0]},src=[];
   var num=function(t){if(t==null)return null;var x=String(t).replace(/\s| | /g,'').replace(',','.').match(/\d+(\.\d+)?/);return x?+x[0]:null;};
   var set=function(k,v){if(v!=null&&v!==''&&!(typeof v=='number'&&isNaN(v))&&(d[k]==null||d[k]===''))d[k]=v;};
@@ -833,7 +867,7 @@ function bookmarkletSource(){
     var og=m2('og:image');if(og)imgs.unshift(og);d.photos=imgs.filter(function(u,i,a){return u&&a.indexOf(u)==i;}).slice(0,15);}
   set('descriptionAnnonce',m2('og:description')||'');
   d._src=src.join('+');
-  window.open('__APP__#add='+encodeURIComponent(JSON.stringify(d)),'_blank');
+  window.open(APP+'#add='+encodeURIComponent(JSON.stringify(d)),'_blank');
 }
 function bookmarkletHref(){
   const app = location.href.split('#')[0];
@@ -915,8 +949,8 @@ function renderSettings(){
 
       <h4 class="sec">Importer une annonce Leboncoin en 1 clic</h4>
       <p class="hint">Glissez ce bouton dans votre barre de favoris (affichez-la avec Ctrl/Cmd + Maj + B). Ensuite, sur une annonce Leboncoin, cliquez sur le favori : le bien s'ouvre ici avec les photos, le prix, la surface, la ville, les pièces et le DPE. Fonctionne aussi (photo + titre) sur la plupart des autres sites d'annonces.</p>
-      <p class="hint"><b>Bouton mis à jour (v2)</b> : si vous aviez déjà le favori, supprimez-le et glissez celui-ci à la place.</p>
-      <p><a class="bm" href="${esc(bookmarkletHref())}" onclick="event.preventDefault();toast('Glissez ce bouton dans la barre de favoris')">+ ImmoTrack v2</a></p>
+      <p class="hint"><b>Bouton mis à jour (v3, compatible MoteurImmo)</b> : si vous aviez déjà le favori, supprimez-le et glissez celui-ci à la place.<br>Sur <b>MoteurImmo</b> : cliquez sur le favori dans la page de résultats, un bouton vert « + ImmoTrack » apparaît sur chaque annonce. Sur <b>Leboncoin</b> : cliquez sur le favori depuis l'annonce.</p>
+      <p><a class="bm" href="${esc(bookmarkletHref())}" onclick="event.preventDefault();toast('Glissez ce bouton dans la barre de favoris')">+ ImmoTrack</a></p>
 
       <h4 class="sec">Valeurs par défaut des nouveaux biens</h4>
       <div class="form">
