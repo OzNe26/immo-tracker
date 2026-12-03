@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImmoTrack — Noé &amp; Enzo</title>
+<style>
+:root{
+  --bg:#f4f5f2; --card:#fff; --ink:#1d2320; --muted:#6b736e; --line:#e2e5e0;
+  --accent:#1f6f54; --accent-soft:#e3f0ea; --warn:#b4541c; --warn-soft:#fbeee4;
+  --bad:#b42c2c; --good:#1f7a3f; --radius:12px;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+header{background:var(--ink);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:10}
+header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.01em}
+header h1 span{color:#8fd3b4;font-weight:500}
+header .spacer{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:#c6ccc7}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.25)}
+.btn.ghost:hover{border-color:rgba(255,255,255,.6)}
+.btn.danger{color:var(--bad);border-color:#f0caca}
+.btn.sm{padding:4px 9px;font-size:13px}
+main{max-width:1300px;margin:0 auto;padding:20px 24px 60px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.stat{background:var(--card);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow)}
+.stat .l{font-size:12px;color:var(--muted)}
+.stat .v{font-size:22px;font-weight:700;margin-top:2px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.toolbar input[type=search]{flex:1;min-width:200px}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.toolbar select,.toolbar input{width:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:7px 12px;cursor:pointer}
+.seg button.on{background:var(--accent);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .12s}
+.card:hover{transform:translateY(-2px)}
+.card .ph{height:140px;background:linear-gradient(135deg,#cfe3d8,#e9eee0);background-size:cover;background-position:center;position:relative}
+.card .ph .type{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600}
+.score{position:absolute;right:10px;top:10px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:16px;color:#fff;background:#9aa29d;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.score small{font-size:9px;font-weight:600;opacity:.85;display:block;margin-top:-4px}
+.card .body{padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card h3{margin:0;font-size:15px}
+.card .loc{color:var(--muted);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11.5px;padding:2px 8px;border-radius:20px;background:#eef0ec;font-weight:600;white-space:nowrap}
+.chip.s-repere{background:#eef0ec}.chip.s-contact{background:#e6eefb;color:#2b56a5}.chip.s-visite{background:#fff4d6;color:#8a6200}
+.chip.s-offre{background:var(--warn-soft);color:var(--warn)}.chip.s-achete{background:var(--accent-soft);color:var(--accent)}.chip.s-abandonne{background:#f6e3e3;color:var(--bad);text-decoration:line-through}
+.chip.strat{background:#f0ecf7;color:#5b3f91}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13px;margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+.kpis div span{color:var(--muted);display:block;font-size:11.5px}
+.kpis b{font-size:14px}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.assoc-scores{font-size:12px;color:var(--muted)}
+.empty{text-align:center;padding:60px 20px;color:var(--muted);background:var(--card);border-radius:var(--radius)}
+table.list{width:100%;border-collapse:collapse;background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+table.list th,table.list td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.list th{font-size:12px;color:var(--muted);font-weight:600;cursor:pointer;background:#fafbf9;user-select:none}
+table.list tr:hover td{background:#f8faf7;cursor:pointer}
+td.num,th.num{text-align:right}
+.table-wrap{overflow-x:auto}
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(20,25,22,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:30px 12px;overflow-y:auto}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:980px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.modal-head h2{margin:0;font-size:17px;flex:1}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;padding:14px 20px;background:#fafbf9;border-bottom:1px solid var(--line)}
+.summary div{font-size:12px;color:var(--muted)}
+.summary b{display:block;font-size:16px;color:var(--ink)}
+.tabs{display:flex;gap:2px;padding:0 20px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;padding:11px 14px;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted);font-weight:600;white-space:nowrap}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.modal-body{padding:18px 20px;min-height:320px}
+.modal-foot{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.modal-foot .spacer{flex:1}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 16px}
+.form .full{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);font-weight:600}
+label.f input,label.f select,label.f textarea{color:var(--ink);font-weight:400}
+.hint{font-size:12px;color:var(--muted);margin:4px 0 12px}
+h4.sec{margin:20px 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+h4.sec:first-child{margin-top:0}
+.tr-row{display:grid;grid-template-columns:1fr 130px 130px 34px;gap:8px;margin-bottom:8px;align-items:center}
+.x{border:0;background:#f3f4f2;border-radius:8px;height:34px;cursor:pointer;color:var(--muted)}
+.x:hover{background:#f6e3e3;color:var(--bad)}
+.total-line{display:flex;justify-content:space-between;padding:10px 12px;background:#fafbf9;border-radius:8px;margin-top:6px;font-weight:600}
+.notes-table{width:100%;border-collapse:collapse}
+.notes-table td,.notes-table th{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.notes-table th{text-align:left;font-size:12px;color:var(--muted)}
+.rate{display:flex;gap:3px;flex-wrap:wrap}
+.rate button{width:26px;height:26px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:12px;padding:0}
+.rate button.on{color:#fff;border-color:transparent}
+.crit-label{font-weight:600}
+.crit-label small{display:block;color:var(--muted);font-weight:400}
+.journal-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.journal-item .meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+.journal-item p{margin:6px 0 0;white-space:pre-wrap}
+.crit-row{display:grid;grid-template-columns:1fr 110px 34px;gap:8px;margin-bottom:8px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.gallery div{position:relative;aspect-ratio:4/3;border-radius:8px;background-size:cover;background-position:center;cursor:pointer;border:2px solid transparent}
+.gallery div.main{border-color:var(--accent)}
+.gallery div button{position:absolute;top:4px;right:4px;border:0;border-radius:6px;background:rgba(0,0,0,.55);color:#fff;width:22px;height:22px;cursor:pointer;font-size:11px}
+.bm{display:inline-block;background:#ff6e14;color:#fff;font-weight:700;padding:8px 14px;border-radius:8px;text-decoration:none;cursor:grab}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
+.toast.show{opacity:1}
+.result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
+.result-box.bad{background:#f6e3e3}
+.result-box b{font-size:18px}
+@media (max-width:640px){
+  header{padding:12px 14px} main{padding:14px}
+  .tr-row{grid-template-columns:1fr 90px 34px}.tr-row .prio{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>ImmoTrack <span>· Noé &amp; Enzo</span></h1>
+  <div class="spacer"></div>
+  <button class="btn ghost" id="btnSettings">Paramètres</button>
+  <button class="btn ghost" id="btnImport">Importer</button>
+  <button class="btn ghost" id="btnExport">Exporter JSON</button>
+  <button class="btn ghost" id="btnCsv">Exporter CSV</button>
+  <button class="btn primary" id="btnNew">+ Nouveau bien</button>
+  <input type="file" id="fileImport" accept=".json,application/json" hidden>
+</header>
+
+<main>
+  <section class="stats" id="stats"></section>
+  <section class="toolbar">
+    <input type="search" id="q" placeholder="Rechercher (titre, ville, adresse…)">
+    <select id="fStatut"></select>
+    <select id="fStrat"></select>
+    <select id="sortBy">
+      <option value="score">Trier : meilleure note</option>
+      <option value="rendNet">Trier : rendement net</option>
+      <option value="cashflow">Trier : cash-flow</option>
+      <option value="marge">Trier : marge revente</option>
+      <option value="prixAsc">Trier : prix croissant</option>
+      <option value="prixM2">Trier : prix au m²</option>
+      <option value="recent">Trier : plus récents</option>
+    </select>
+    <div class="seg" id="viewSeg">
+      <button data-v="cards" class="on">Cartes</button>
+      <button data-v="table">Tableau</button>
+    </div>
+  </section>
+  <section id="list"></section>
+</main>
+
+<div class="overlay" id="ov"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   ImmoTrack — outil de suivi de biens immobiliers
+   Données stockées dans le navigateur (localStorage) +
+   export / import JSON pour partager via le dépôt GitHub.
+   ============================================================ */
+
+const STORE_KEY = 'immotrack-v1';
+
+const STATUTS = [
+  ['repere','Repéré'],['contact','Contacté'],['visite','Visité'],
+  ['offre','Offre faite'],['achete','Acheté'],['abandonne','Abandonné']
+];
+const STRATS = [['location','Location'],['revente','Achat-revente'],['mixte','Les deux']];
+const TYPES = ['Appartement','Maison','Immeuble','Local commercial','Terrain','Parking / garage'];
+const PRIORITES = ['Indispensable','Conseillé','Optionnel'];
+
+const DEFAULT_SETTINGS = {
+  associes: ['Enzo','Noé'],
+  criteres: [
+    {id:'emplacement', label:'Emplacement', poids:3},
+    {id:'quartier', label:'Quartier / environnement', poids:2},
+    {id:'transports', label:'Transports & commodités', poids:1},
+    {id:'etat', label:'État général du bien', poids:2},
+    {id:'reno', label:'Facilité de la réno', poids:2},
+    {id:'potloc', label:'Potentiel locatif', poids:2},
+    {id:'potpv', label:'Potentiel de plus-value', poids:2},
+    {id:'agencement', label:'Agencement / luminosité', poids:1},
+    {id:'prix', label:'Prix / marge de négo', poids:2},
+    {id:'coeur', label:'Coup de cœur', poids:1}
+  ],
+  notairePct: 8,
+  fraisVentePct: 5,
+  imprevusPct: 10
+};
+
+let state = { settings: structuredClone(DEFAULT_SETTINGS), biens: [] };
+let ui = { view:'cards', q:'', statut:'', strat:'', sort:'score', tableSort:null };
+let draft = null, editTab = 'infos';
+
+/* ---------- utilitaires ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n = v => Number(v) || 0;
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+const eur = v => v == null || isNaN(v) ? '—' : new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(v);
+const pct = v => v == null || isNaN(v) || !isFinite(v) ? '—' : v.toFixed(1).replace('.',',') + ' %';
+const sc = v => v == null ? '—' : v.toFixed(1).replace('.',',');
+const lbl = (arr,k) => (arr.find(a=>a[0]===k)||[,k])[1];
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+function scoreColor(v){
+  if (v == null) return '#9aa29d';
+  if (v >= 8) return '#1f7a3f';
+  if (v >= 6.5) return '#5c9a3a';
+  if (v >= 5) return '#c59a1a';
+  if (v >= 3.5) return '#d0752c';
+  return '#b42c2c';
+}
+
+/* ---------- stockage ---------- */
+function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function normalize(data){
+  if (Array.isArray(data)) data = { biens: data };
+  const s = Object.assign(structuredClone(DEFAULT_SETTINGS), data.settings || {});
+  return { settings: s, biens: (data.biens || []).map(b => Object.assign(newBien(s), b)) };
+}
+async function load(){
+  const raw = localStorage.getItem(STORE_KEY);
+  if (raw){ try { state = normalize(JSON.parse(raw)); return; } catch(e){} }
+  // Première ouverture : on charge le fichier du dépôt s'il existe
+  try {
+    const r = await fetch('data/biens.json', {cache:'no-store'});
+    if (r.ok){ state = normalize(await r.json()); save(); }
+  } catch(e){}
+}
+
+function newBien(s = state.settings){
+  return {
+    id: uid(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    titre:'', type:'Appartement', strategie:'location', statut:'repere',
+    ville:'', adresse:'', lien:'', photo:'', photos:[], descriptionAnnonce:'', dateVisite:'', contact:'',
+    surface:null, pieces:null, dpe:'', annee:null,
+    prixAffiche:null, prixNegocie:null, fraisAgence:null, fraisNotairePct:s.notairePct, fraisDivers:null,
+    travaux:[], imprevusPct:s.imprevusPct, renoDescription:'', dureeTravauxMois:null,
+    loyer:null, vacanceMois:1, chargesAn:null, taxeFonciere:null, assurance:null, gestionPct:0,
+    apport:null, taux:3.5, dureeAns:20,
+    prixRevente:null, fraisVentePct:s.fraisVentePct, dureeOpMois:6,
+    notes:{}, pointsForts:'', pointsFaibles:'', journal:[]
+  };
+}
+
+/* ---------- calculs ---------- */
+function calc(b){
+  const prixAchat = n(b.prixNegocie) || n(b.prixAffiche);
+  const notaire = prixAchat * n(b.fraisNotairePct) / 100;
+  const travaux = (b.travaux||[]).reduce((s,t)=>s+n(t.cout),0);
+  const imprevus = travaux * n(b.imprevusPct) / 100;
+  const coutTotal = prixAchat + notaire + n(b.fraisAgence) + travaux + imprevus + n(b.fraisDivers);
+  const emprunt = Math.max(0, coutTotal - n(b.apport));
+  const r = n(b.taux)/100/12, N = n(b.dureeAns)*12;
+  const mensualite = emprunt && N ? (r ? emprunt*r/(1-Math.pow(1+r,-N)) : emprunt/N) : 0;
+
+  // Location
+  const loyerAnBrut = n(b.loyer)*12;
+  const loyersEncaisses = n(b.loyer) * Math.max(0, 12 - n(b.vacanceMois));
+  const chargesLoc = n(b.chargesAn) + n(b.taxeFonciere) + n(b.assurance) + loyersEncaisses*n(b.gestionPct)/100;
+  const hasLoc = n(b.loyer) > 0 && coutTotal > 0;
+  const rendBrut = hasLoc ? loyerAnBrut/coutTotal*100 : null;
+  const rendNet = hasLoc ? (loyersEncaisses-chargesLoc)/coutTotal*100 : null;
+  const cashflow = hasLoc ? (loyersEncaisses-chargesLoc)/12 - mensualite : null;
+
+  // Achat-revente
+  const hasRev = n(b.prixRevente) > 0 && coutTotal > 0;
+  const fraisVente = n(b.prixRevente) * n(b.fraisVentePct) / 100;
+  const mois = n(b.dureeOpMois);
+  const interetsPortage = emprunt * n(b.taux)/100/12 * mois;
+  const chargesPortage = (n(b.taxeFonciere) + n(b.chargesAn) + n(b.assurance)) * mois / 12;
+  const portage = interetsPortage + chargesPortage;
+  const marge = hasRev ? n(b.prixRevente) - fraisVente - coutTotal - portage : null;
+  const margePct = hasRev ? marge/coutTotal*100 : null;
+  const roiApport = hasRev && n(b.apport) > 0 ? marge/n(b.apport)*100 : null;
+
+  return {
+    prixAchat, notaire, travaux, imprevus, coutTotal, emprunt, mensualite,
+    prixM2: n(b.surface) ? prixAchat/n(b.surface) : null,
+    coutM2: n(b.surface) ? coutTotal/n(b.surface) : null,
+    loyerAnBrut, loyersEncaisses, chargesLoc, rendBrut, rendNet, cashflow,
+    fraisVente, interetsPortage, chargesPortage, portage, marge, margePct, roiApport
+  };
+}
+function scoreAssoc(b, a){
+  let s=0, w=0;
+  for (const c of state.settings.criteres){
+    const v = b.notes?.[a]?.[c.id];
+    if (v){ s += v*n(c.poids); w += n(c.poids); }
+  }
+  return w ? s/w : null;
+}
+function score(b){
+  const v = state.settings.associes.map(a=>scoreAssoc(b,a)).filter(x=>x!=null);
+  return v.length ? v.reduce((p,c)=>p+c,0)/v.length : null;
+}
+function nbNotes(b){
+  let k=0; for (const a of state.settings.associes) for (const c of state.settings.criteres) if (b.notes?.[a]?.[c.id]) k++;
+  return k;
+}
+
+/* ---------- liste ---------- */
+function filtered(){
+  const q = ui.q.trim().toLowerCase();
+  let arr = state.biens.filter(b =>
+    (!ui.statut || b.statut===ui.statut || (ui.statut==='actifs' && !['abandonne','achete'].includes(b.statut))) &&
+    (!ui.strat || b.strategie===ui.strat || b.strategie==='mixte') &&
+    (!q || [b.titre,b.ville,b.adresse,b.type,b.pointsForts,b.pointsFaibles].join(' ').toLowerCase().includes(q))
+  );
+  const key = {
+    score: b => score(b) ?? -1,
+    rendNet: b => calc(b).rendNet ?? -999,
+    cashflow: b => calc(b).cashflow ?? -1e9,
+    marge: b => calc(b).marge ?? -1e9,
+    prixAsc: b => -(calc(b).prixAchat || 1e12),
+    prixM2: b => -(calc(b).prixM2 || 1e12),
+    recent: b => new Date(b.createdAt).getTime()
+  }[ui.sort];
+  arr.sort((a,b)=>key(b)-key(a));
+  return arr;
+}
+
+function renderStats(){
+  const actifs = state.biens.filter(b=>!['abandonne'].includes(b.statut));
+  const scores = actifs.map(score).filter(x=>x!=null);
+  const best = actifs.reduce((m,b)=>{const s=score(b); return s!=null && (!m || s>m.s) ? {b,s} : m}, null);
+  const rends = actifs.map(b=>calc(b).rendNet).filter(x=>x!=null);
+  $('#stats').innerHTML = `
+    <div class="stat"><div class="l">Biens suivis</div><div class="v">${actifs.length}</div></div>
+    <div class="stat"><div class="l">Visités</div><div class="v">${state.biens.filter(b=>['visite','offre','achete'].includes(b.statut)).length}</div></div>
+    <div class="stat"><div class="l">Offres en cours</div><div class="v">${state.biens.filter(b=>b.statut==='offre').length}</div></div>
+    <div class="stat"><div class="l">Note moyenne</div><div class="v">${scores.length? sc(scores.reduce((a,b)=>a+b,0)/scores.length) : '—'}</div></div>
+    <div class="stat"><div class="l">Meilleur rendement net</div><div class="v">${rends.length? pct(Math.max(...rends)) : '—'}</div></div>
+    <div class="stat"><div class="l">Coup de cœur n°1</div><div class="v" style="font-size:15px;margin-top:6px">${best? esc(best.b.titre||'Sans titre')+' · '+sc(best.s) : '—'}</div></div>`;
+}
+
+function renderList(){
+  renderStats();
+  const arr = filtered();
+  const el = $('#list');
+  if (!state.biens.length){
+    el.innerHTML = `<div class="empty"><h3>Aucun bien pour l'instant</h3><p>Ajoutez votre premier bien repéré avec « + Nouveau bien ».</p><button class="btn primary" onclick="openEditor()">+ Nouveau bien</button></div>`;
+    return;
+  }
+  if (!arr.length){ el.innerHTML = `<div class="empty">Aucun bien ne correspond aux filtres.</div>`; return; }
+  if (ui.view === 'cards'){
+    el.innerHTML = `<div class="grid">${arr.map(cardHtml).join('')}</div>`;
+  } else {
+    el.innerHTML = tableHtml(arr);
+  }
+}
+
+function cardHtml(b){
+  const c = calc(b), s = score(b);
+  const showLoc = b.strategie !== 'revente', showRev = b.strategie !== 'location';
+  const assoc = state.settings.associes.map(a=>`${esc(a)} ${sc(scoreAssoc(b,a))}`).join(' · ');
+  const img = mainPhoto(b);
+  const photo = img ? `style="background-image:url('${esc(img)}')"` : '';
+  return `<article class="card" onclick="openEditor('${b.id}')">
+    <div class="ph" ${photo}>
+      <div class="score" style="background:${scoreColor(s)}"><div>${s==null?'–':sc(s)}<small>/10</small></div></div>
+      <div class="type">${esc(b.type)}${b.surface? ' · '+esc(b.surface)+' m²':''}${b.pieces? ' · T'+esc(b.pieces):''}</div>
+    </div>
+    <div class="body">
+      <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip">DPE ${esc(b.dpe)}</span>`:''}</div>
+      <div class="assoc-scores">${assoc}</div>
+      <div class="kpis">
+        <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
+        <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
+        <div><span>Coût total</span><b>${eur(c.coutTotal)}</b></div>
+        <div><span>Prix / m²</span><b>${eur(c.prixM2)}</b></div>
+        ${showLoc?`<div><span>Rendement net</span><b>${pct(c.rendNet)}</b></div>
+        <div><span>Cash-flow / mois</span><b class="${c.cashflow==null?'':c.cashflow>=0?'pos':'neg'}">${eur(c.cashflow)}</b></div>`:''}
+        ${showRev?`<div><span>Marge revente</span><b class="${c.marge==null?'':c.marge>=0?'pos':'neg'}">${eur(c.marge)}</b></div>
+        <div><span>Marge %</span><b>${pct(c.margePct)}</b></div>`:''}
+      </div>
+    </div>
+  </article>`;
+}
+
+function tableHtml(arr){
+  const cols = [
+    ['Bien', b=>esc(b.titre||'Sans titre'), null],
+    ['Ville', b=>esc(b.ville), null],
+    ['Statut', b=>`<span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span>`, null],
+    ['Stratégie', b=>lbl(STRATS,b.strategie), null],
+    ['Note', b=>`<b style="color:${scoreColor(score(b))}">${sc(score(b))}</b>`, b=>score(b)??-1, true],
+    ...state.settings.associes.map(a=>[a, b=>sc(scoreAssoc(b,a)), b=>scoreAssoc(b,a)??-1, true]),
+    ['Surface', b=>b.surface? b.surface+' m²':'—', b=>n(b.surface), true],
+    ['Prix achat', b=>eur(calc(b).prixAchat), b=>calc(b).prixAchat, true],
+    ['€/m²', b=>eur(calc(b).prixM2), b=>calc(b).prixM2??0, true],
+    ['Travaux', b=>eur(calc(b).travaux+calc(b).imprevus), b=>calc(b).travaux, true],
+    ['Coût total', b=>eur(calc(b).coutTotal), b=>calc(b).coutTotal, true],
+    ['Loyer', b=>eur(b.loyer||null), b=>n(b.loyer), true],
+    ['Rdt brut', b=>pct(calc(b).rendBrut), b=>calc(b).rendBrut??-999, true],
+    ['Rdt net', b=>pct(calc(b).rendNet), b=>calc(b).rendNet??-999, true],
+    ['Cash-flow', b=>{const v=calc(b).cashflow;return `<span class="${v==null?'':v>=0?'pos':'neg'}">${eur(v)}</span>`}, b=>calc(b).cashflow??-1e9, true],
+    ['Revente', b=>eur(b.prixRevente||null), b=>n(b.prixRevente), true],
+    ['Marge', b=>{const v=calc(b).marge;return `<span class="${v==null?'':v>=0?'pos':'neg'}">${eur(v)}</span>`}, b=>calc(b).marge??-1e9, true],
+    ['Marge %', b=>pct(calc(b).margePct), b=>calc(b).margePct??-999, true]
+  ];
+  if (ui.tableSort){
+    const col = cols[ui.tableSort.i];
+    if (col && col[2]) arr = [...arr].sort((a,b)=>(col[2](b)-col[2](a))*ui.tableSort.dir);
+  }
+  return `<div class="table-wrap"><table class="list"><thead><tr>${cols.map((c,i)=>`<th class="${c[3]?'num':''}" onclick="sortTable(${i})">${esc(c[0])}${ui.tableSort?.i===i?(ui.tableSort.dir>0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead>
+  <tbody>${arr.map(b=>`<tr onclick="openEditor('${b.id}')">${cols.map(c=>`<td class="${c[3]?'num':''}">${c[1](b)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function sortTable(i){
+  ui.tableSort = ui.tableSort?.i===i ? {i, dir:-ui.tableSort.dir} : {i, dir:1};
+  renderList();
+}
+
+/* ---------- éditeur ---------- */
+const TABS = [['infos','Infos'],['achat','Achat & financement'],['travaux','Rénovation'],['location','Location'],['revente','Revente'],['notes','Notes /10'],['avis','Avis & journal']];
+
+function openEditor(id){
+  const b = id ? state.biens.find(x=>x.id===id) : null;
+  draft = b ? structuredClone(b) : newBien();
+  draft._isNew = !b;
+  editTab = 'infos';
+  renderEditor();
+  $('#ov').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeEditor(){ $('#ov').classList.remove('open'); document.body.style.overflow=''; draft=null; }
+
+function F(k, label, type='text', extra=''){
+  const v = draft[k] ?? '';
+  return `<label class="f ${extra.includes('full')?'full':''}">${label}<input type="${type}" data-k="${k}" value="${esc(v)}" ${type==='number'?'step="any"':''}></label>`;
+}
+function S(k, label, opts){
+  return `<label class="f">${label}<select data-k="${k}">${opts.map(o=>{const [val,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${draft[k]===val?'selected':''}>${esc(t)}</option>`}).join('')}</select></label>`;
+}
+function T(k, label, rows=3){
+  return `<label class="f full">${label}<textarea data-k="${k}" rows="${rows}">${esc(draft[k])}</textarea></label>`;
+}
+
+function renderSummary(){
+  const c = calc(draft), s = score(draft);
+  const el = document.getElementById('summary'); if (!el) return;
+  el.innerHTML = `
+    <div>Note globale<b style="color:${scoreColor(s)}">${s==null?'—':sc(s)+' /10'}</b></div>
+    <div>Coût total projet<b>${eur(c.coutTotal)}</b></div>
+    <div>Prix / m²<b>${eur(c.prixM2)}</b></div>
+    <div>Mensualité crédit<b>${eur(c.mensualite||null)}</b></div>
+    ${draft.strategie!=='revente'?`<div>Rendement net<b>${pct(c.rendNet)}</b></div>
+    <div>Cash-flow / mois<b class="${c.cashflow==null?'':c.cashflow>=0?'pos':'neg'}">${eur(c.cashflow)}</b></div>`:''}
+    ${draft.strategie!=='location'?`<div>Marge revente<b class="${c.marge==null?'':c.marge>=0?'pos':'neg'}">${eur(c.marge)}</b></div>
+    <div>Marge %<b>${pct(c.margePct)}</b></div>`:''}`;
+  // Zones de résultat détaillées dans les onglets
+  const box = document.getElementById('tabResult');
+  if (box) box.innerHTML = tabResult(c);
+}
+
+function tabResult(c){
+  if (editTab==='achat') return `<div class="result-box">Prix retenu <b>${eur(c.prixAchat)}</b> · Notaire ${eur(c.notaire)} · Travaux + imprévus ${eur(c.travaux+c.imprevus)}<br>Coût total <b>${eur(c.coutTotal)}</b> · Emprunt ${eur(c.emprunt)} · Mensualité <b>${eur(c.mensualite||null)}</b></div>`;
+  if (editTab==='travaux') return `<div class="total-line"><span>Total travaux</span><span>${eur(c.travaux)}</span></div>
+    <div class="total-line"><span>Imprévus (${n(draft.imprevusPct)} %)</span><span>${eur(c.imprevus)}</span></div>
+    <div class="total-line" style="background:var(--accent-soft)"><span>Budget réno total</span><span>${eur(c.travaux+c.imprevus)}</span></div>
+    ${n(draft.surface)?`<div class="hint">Soit ${eur((c.travaux+c.imprevus)/n(draft.surface))} / m²</div>`:''}`;
+  if (editTab==='location') return c.rendBrut==null ? `<div class="hint">Renseignez le loyer et le prix pour voir la rentabilité.</div>` :
+    `<div class="result-box ${c.cashflow<0?'bad':''}">Rendement brut <b>${pct(c.rendBrut)}</b> · Rendement net <b>${pct(c.rendNet)}</b><br>
+    Loyers encaissés/an ${eur(c.loyersEncaisses)} · Charges/an ${eur(c.chargesLoc)} · Mensualité ${eur(c.mensualite)}<br>
+    Cash-flow mensuel <b>${eur(c.cashflow)}</b> (avant impôts)</div>`;
+  if (editTab==='revente') return c.marge==null ? `<div class="hint">Renseignez le prix de revente estimé pour voir la marge.</div>` :
+    `<div class="result-box ${c.marge<0?'bad':''}">Prix de revente ${eur(n(draft.prixRevente))} − frais de vente ${eur(c.fraisVente)} − coût total ${eur(c.coutTotal)} − portage ${eur(c.portage)}<br>
+    Marge avant impôts <b>${eur(c.marge)}</b> · ${pct(c.margePct)} du coût total${c.roiApport!=null?` · ${pct(c.roiApport)} de l'apport`:''}
+    <div class="hint" style="margin:6px 0 0">Portage = intérêts (${eur(c.interetsPortage)}) + taxe foncière, charges et assurance au prorata (${eur(c.chargesPortage)}). Fiscalité non incluse (dépend de votre structure : SCI à l'IR/IS, marchand de biens…).</div></div>`;
+  return '';
+}
+
+function renderEditor(){
+  const d = draft;
+  let body = '';
+  if (editTab==='infos'){
+    body = `<div class="form">
+      ${F('titre','Titre (ex : T3 centre-ville avec balcon)','text','full')}
+      ${S('type','Type de bien',TYPES)}
+      ${S('strategie','Stratégie',STRATS)}
+      ${S('statut','Statut',STATUTS)}
+      ${F('ville','Ville')}
+      ${F('adresse','Adresse / quartier')}
+      ${F('surface','Surface (m²)','number')}
+      ${F('pieces','Nombre de pièces','number')}
+      ${S('dpe','DPE',['', 'A','B','C','D','E','F','G'])}
+      ${F('annee','Année de construction','number')}
+      ${F('dateVisite','Date de visite','date')}
+      ${F('contact','Contact (agent / vendeur)')}
+      ${F('lien',"Lien de l'annonce",'url','full')}
+      ${F('photo','URL de la photo principale (sinon la 1re de la galerie)','url','full')}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0">
+      ${d.lien?`<a class="btn sm" href="${esc(d.lien)}" target="_blank" rel="noopener">Ouvrir l'annonce ↗</a>`:''}
+      ${d.lien?`<button class="btn sm" onclick="fetchPreview(true)">Récupérer l'image automatiquement</button>`:''}
+      <span class="hint" id="fetchMsg" style="margin:0"></span>
+    </div>
+    ${galleryHtml(d)}
+    <div class="form" style="margin-top:12px">${T('descriptionAnnonce',"Description de l'annonce",4)}</div>
+    ${['F','G'].includes(d.dpe)&&d.strategie!=='revente'?`<div class="result-box bad">DPE ${esc(d.dpe)} : attention aux interdictions de mise en location des logements énergivores. Prévoyez la rénovation énergétique dans le budget travaux.</div>`:''}`;
+  }
+  else if (editTab==='achat'){
+    body = `<h4 class="sec">Prix</h4><div class="form">
+      ${F('prixAffiche','Prix affiché (€)','number')}
+      ${F('prixNegocie','Prix négocié / offre (€)','number')}
+      ${F('fraisAgence','Frais d\'agence si non inclus (€)','number')}
+      ${F('fraisNotairePct','Frais de notaire (%)','number')}
+      ${F('fraisDivers','Autres frais (garantie, dossier…) (€)','number')}
+    </div>
+    <p class="hint">Notaire : ~7–8 % dans l'ancien, ~2–3 % dans le neuf. Si le prix négocié est vide, le prix affiché est utilisé.</p>
+    <h4 class="sec">Financement</h4><div class="form">
+      ${F('apport','Apport (€)','number')}
+      ${F('taux','Taux du crédit (%)','number')}
+      ${F('dureeAns','Durée du crédit (ans)','number')}
+    </div><div id="tabResult"></div>`;
+  }
+  else if (editTab==='travaux'){
+    body = `<h4 class="sec">Rénovation prévue</h4>
+    <div class="form">${T('renoDescription','Description de la réno (ce que vous voulez faire)',3)}
+      ${F('dureeTravauxMois','Durée estimée des travaux (mois)','number')}
+      ${F('imprevusPct','Marge pour imprévus (%)','number')}
+    </div>
+    <h4 class="sec">Postes de travaux</h4>
+    <div class="tr-row" style="font-size:12px;color:var(--muted);font-weight:600"><span>Poste</span><span>Coût (€)</span><span class="prio">Priorité</span><span></span></div>
+    ${(d.travaux||[]).map((t,i)=>`<div class="tr-row">
+      <input data-tr="${i}" data-tk="poste" value="${esc(t.poste)}" placeholder="ex : Cuisine, Électricité, Peinture…">
+      <input data-tr="${i}" data-tk="cout" type="number" step="any" value="${esc(t.cout??'')}" placeholder="0">
+      <select class="prio" data-tr="${i}" data-tk="priorite">${PRIORITES.map(p=>`<option ${t.priorite===p?'selected':''}>${p}</option>`).join('')}</select>
+      <button class="x" onclick="delTravaux(${i})" title="Supprimer">✕</button></div>`).join('')}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px">
+      <button class="btn sm" onclick="addTravaux()">+ Ajouter un poste</button>
+      <button class="btn sm" onclick="addTravauxModele()">+ Postes types (cuisine, SDB, élec…)</button>
+    </div>
+    <div id="tabResult"></div>`;
+  }
+  else if (editTab==='location'){
+    body = `<div class="form">
+      ${F('loyer','Loyer mensuel hors charges (€)','number')}
+      ${F('vacanceMois','Vacance locative (mois/an)','number')}
+      ${F('chargesAn','Charges non récupérables (€/an)','number')}
+      ${F('taxeFonciere','Taxe foncière (€/an)','number')}
+      ${F('assurance','Assurance PNO (€/an)','number')}
+      ${F('gestionPct','Frais de gestion (% des loyers)','number')}
+    </div><p class="hint">Le crédit (apport, taux, durée) se règle dans l'onglet « Achat & financement ».</p><div id="tabResult"></div>`;
+  }
+  else if (editTab==='revente'){
+    body = `<div class="form">
+      ${F('prixRevente','Prix de revente estimé (€)','number')}
+      ${F('fraisVentePct','Frais de vente (% : agence, diagnostics…)','number')}
+      ${F('dureeOpMois','Durée totale de l\'opération (mois)','number')}
+    </div>${n(draft.surface)&&n(draft.prixRevente)?`<p class="hint">Prix de revente au m² : ${eur(n(draft.prixRevente)/n(draft.surface))}</p>`:''}<div id="tabResult"></div>`;
+  }
+  else if (editTab==='notes'){
+    const as = state.settings.associes;
+    body = `<p class="hint">Chacun note de 1 à 10. La note globale est la moyenne pondérée (poids réglables dans Paramètres), puis la moyenne entre associés. Cliquez à nouveau sur une note pour l'effacer.</p>
+    <table class="notes-table"><thead><tr><th>Critère</th>${as.map(a=>`<th>${esc(a)} · <span style="color:${scoreColor(scoreAssoc(d,a))}">${sc(scoreAssoc(d,a))}</span></th>`).join('')}</tr></thead><tbody>
+    ${state.settings.criteres.map(c=>`<tr><td class="crit-label">${esc(c.label)}<small>poids ${c.poids}</small></td>
+      ${as.map(a=>{const v=d.notes?.[a]?.[c.id]; return `<td><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(i=>`<button class="${v===i?'on':''}" style="${v===i?'background:'+scoreColor(i):''}" onclick="setNote(${JSON.stringify(a).replace(/"/g,'&quot;')},'${c.id}',${i})">${i}</button>`).join('')}</div></td>`}).join('')}
+    </tr>`).join('')}</tbody></table>`;
+  }
+  else if (editTab==='avis'){
+    body = `<div class="form">${T('pointsForts','Points forts',3)}${T('pointsFaibles','Points faibles / risques',3)}</div>
+    <h4 class="sec">Journal (visites, échanges avec l'agent, idées…)</h4>
+    <div style="display:grid;grid-template-columns:140px 1fr auto;gap:8px;margin-bottom:12px">
+      <select id="jAuteur">${state.settings.associes.map(a=>`<option>${esc(a)}</option>`).join('')}</select>
+      <input id="jTexte" placeholder="Ajouter une note au journal…" onkeydown="if(event.key==='Enter')addJournal()">
+      <button class="btn" onclick="addJournal()">Ajouter</button>
+    </div>
+    ${(d.journal||[]).slice().reverse().map((j,ri)=>{const i=d.journal.length-1-ri;return `<div class="journal-item"><div class="meta"><span><b>${esc(j.auteur)}</b> · ${new Date(j.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</span><a href="#" onclick="delJournal(${i});return false" style="color:var(--muted)">supprimer</a></div><p>${esc(j.texte)}</p></div>`}).join('') || '<p class="hint">Aucune entrée.</p>'}`;
+  }
+
+  $('#modal').innerHTML = `
+    <div class="modal-head"><h2>${d._isNew?'Nouveau bien':esc(d.titre||'Sans titre')}</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+    <div class="summary" id="summary"></div>
+    <div class="tabs">${TABS.map(([k,t])=>`<button class="${editTab===k?'on':''}" onclick="switchTab('${k}')">${t}</button>`).join('')}</div>
+    <div class="modal-body">${body}</div>
+    <div class="modal-foot">
+      ${d._isNew?'':`<button class="btn danger" onclick="delBien()">Supprimer</button><button class="btn" onclick="dupBien()">Dupliquer</button>`}
+      <div class="spacer"></div>
+      <button class="btn" onclick="closeEditor()">Annuler</button>
+      <button class="btn primary" onclick="saveBien()">Enregistrer</button>
+    </div>`;
+  renderSummary();
+}
+
+function switchTab(k){ editTab=k; renderEditor(); }
+
+// Saisie des champs
+document.addEventListener('input', e => {
+  if (!draft) return;
+  const el = e.target;
+  if (el.dataset.k){
+    draft[el.dataset.k] = el.type==='number' ? (el.value===''?null:Number(el.value)) : el.value;
+    renderSummary();
+  } else if (el.dataset.tr !== undefined){
+    const t = draft.travaux[+el.dataset.tr];
+    t[el.dataset.tk] = el.dataset.tk==='cout' ? (el.value===''?null:Number(el.value)) : el.value;
+    renderSummary();
+  }
+});
+document.addEventListener('change', e => {
+  if (!draft) return;
+  // Les menus qui changent l'affichage (stratégie, DPE) redessinent l'onglet
+  if (e.target.dataset.k==='lien'){ renderEditor(); if (!(draft.photos||[]).length && draft.lien) fetchPreview(false); return; }
+  if (['strategie','dpe'].includes(e.target.dataset.k) || e.target.dataset.tk==='priorite'){
+    if (e.target.dataset.tk==='priorite') draft.travaux[+e.target.dataset.tr].priorite = e.target.value;
+    renderEditor();
+  }
+});
+
+function addTravaux(poste='', cout=null){ draft.travaux.push({poste, cout, priorite:'Indispensable'}); renderEditor(); }
+function addTravauxModele(){
+  ['Cuisine','Salle de bain','Électricité','Plomberie','Peinture / sols','Menuiseries / fenêtres','Isolation / chauffage']
+    .forEach(p=>draft.travaux.push({poste:p,cout:null,priorite:'Conseillé'}));
+  renderEditor();
+}
+function delTravaux(i){ draft.travaux.splice(i,1); renderEditor(); }
+function setNote(a, c, v){
+  draft.notes[a] = draft.notes[a] || {};
+  draft.notes[a][c] = draft.notes[a][c]===v ? null : v;
+  renderEditor();
+}
+function addJournal(){
+  const t = $('#jTexte').value.trim(); if (!t) return;
+  draft.journal.push({auteur:$('#jAuteur').value, date:new Date().toISOString(), texte:t});
+  renderEditor();
+}
+function delJournal(i){ draft.journal.splice(i,1); renderEditor(); }
+
+/* ---------- photos & récupération d'annonces ---------- */
+function mainPhoto(b){ return b.photo || (b.photos||[])[0] || ''; }
+function galleryHtml(d){
+  const ph = d.photos||[];
+  if (!ph.length) return '';
+  const main = mainPhoto(d);
+  return `<h4 class="sec">Photos (${ph.length}) · cliquez pour choisir la photo principale</h4><div class="gallery">${ph.map((u,i)=>`<div class="${u===main?'main':''}" style="background-image:url('${esc(u)}')" onclick="draft.photo=draft.photos[${i}];renderEditor()"><button onclick="event.stopPropagation();delPhoto(${i})" title="Retirer">✕</button></div>`).join('')}</div>`;
+}
+function delPhoto(i){ const u=draft.photos[i]; draft.photos.splice(i,1); if (draft.photo===u) draft.photo=''; renderEditor(); }
+
+// Récupération via le service Microlink (gratuit, ~50 requêtes/jour).
+// Leboncoin bloque parfois les robots : dans ce cas, utilisez le bouton « + ImmoTrack » (Paramètres).
+async function fetchPreview(manual){
+  if (!draft || !draft.lien) return;
+  const msg = document.getElementById('fetchMsg');
+  if (msg) msg.textContent = 'Récupération en cours…';
+  try {
+    const r = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(draft.lien));
+    const j = await r.json();
+    const img = j?.data?.image?.url;
+    if (j.status !== 'success' || !img) throw new Error('aucune image');
+    if (!draft) return;
+    draft.photos = draft.photos || [];
+    if (!draft.photos.includes(img)) draft.photos.unshift(img);
+    if (!draft.titre && j.data.title) draft.titre = j.data.title.replace(/\s*-\s*leboncoin.*$/i,'');
+    if (!draft.descriptionAnnonce && j.data.description) draft.descriptionAnnonce = j.data.description;
+    renderEditor(); toast('Image récupérée');
+  } catch(e){
+    const m = "Impossible de récupérer l'image automatiquement (le site bloque les robots). Utilisez le bouton « + ImmoTrack » sur l'annonce (voir Paramètres).";
+    const el = document.getElementById('fetchMsg'); if (el) el.textContent = manual ? m : '';
+  }
+}
+
+// Bouton à glisser dans la barre de favoris : s'exécute SUR la page de l'annonce
+// (dans votre navigateur, donc pas bloqué) et envoie les infos à ImmoTrack.
+function bookmarkletSource(){
+  var d={lien:location.href.split('?')[0]};
+  try{
+    var nd=JSON.parse(document.getElementById('__NEXT_DATA__').textContent);
+    var ad=nd.props.pageProps.ad;
+    d.titre=ad.subject;
+    d.prixAffiche=Array.isArray(ad.price)?ad.price[0]:ad.price;
+    var im=ad.images||{};
+    d.photos=(im.urls_large||im.urls||[]).slice(0,15);
+    if(ad.location){d.ville=ad.location.city;d.adresse=ad.location.zipcode;}
+    (ad.attributes||[]).forEach(function(a){
+      if(a.key=='square')d.surface=+a.value;
+      if(a.key=='rooms')d.pieces=+a.value;
+      if(a.key=='energy_rate')d.dpe=String(a.value||'').toUpperCase();
+      if(a.key=='real_estate_type')d.typeLabel=a.value_label;
+    });
+    d.descriptionAnnonce=String(ad.body||'').slice(0,1500);
+  }catch(e){}
+  var m=function(p){var e=document.querySelector('meta[property="'+p+'"]');return e&&e.content;};
+  if(!d.titre)d.titre=m('og:title')||document.title;
+  if(!d.photos||!d.photos.length){var o=m('og:image');d.photos=o?[o]:[];}
+  if(!d.photos.length)d.photos=Array.prototype.slice.call(document.images).filter(function(i){return i.naturalWidth>400;}).map(function(i){return i.src;}).slice(0,10);
+  if(!d.descriptionAnnonce)d.descriptionAnnonce=m('og:description')||'';
+  window.open('__APP__#add='+encodeURIComponent(JSON.stringify(d)),'_blank');
+}
+function bookmarkletHref(){
+  const app = location.href.split('#')[0];
+  return 'javascript:' + encodeURIComponent('(' + bookmarkletSource.toString().replace('__APP__', app) + ')()');
+}
+function mapType(l){
+  l = String(l||'').toLowerCase();
+  if (l.includes('appart')) return 'Appartement';
+  if (l.includes('maison')) return 'Maison';
+  if (l.includes('terrain')) return 'Terrain';
+  if (l.includes('parking')||l.includes('garage')) return 'Parking / garage';
+  if (l.includes('immeuble')) return 'Immeuble';
+  if (l.includes('local')||l.includes('bureau')) return 'Local commercial';
+  return null;
+}
+function handleHash(){
+  if (!location.hash.startsWith('#add=')) return;
+  let d; try { d = JSON.parse(decodeURIComponent(location.hash.slice(5))); } catch(e){ return; }
+  history.replaceState(null,'',location.pathname+location.search);
+  const exist = state.biens.find(b=>b.lien && d.lien && b.lien.split('?')[0]===d.lien);
+  if (exist){ toast('Cette annonce est déjà dans la liste'); openEditor(exist.id); return; }
+  openEditor();
+  const t = mapType(d.typeLabel); delete d.typeLabel;
+  if (t) draft.type = t;
+  for (const k of ['lien','titre','prixAffiche','ville','adresse','surface','pieces','dpe','descriptionAnnonce','photos'])
+    if (d[k] != null && d[k] !== '' && !(typeof d[k]==='number' && isNaN(d[k]))) draft[k] = d[k];
+  if (draft.dpe && !'ABCDEFG'.includes(draft.dpe)) draft.dpe = '';
+  renderEditor(); toast("Annonce importée : vérifiez puis enregistrez");
+}
+
+function saveBien(){
+  const isNew = draft._isNew; delete draft._isNew;
+  draft.updatedAt = new Date().toISOString();
+  if (isNew) state.biens.push(draft);
+  else state.biens[state.biens.findIndex(b=>b.id===draft.id)] = draft;
+  save(); closeEditor(); renderList(); toast('Bien enregistré');
+}
+function delBien(){
+  if (!confirm('Supprimer définitivement ce bien ?')) return;
+  state.biens = state.biens.filter(b=>b.id!==draft.id);
+  save(); closeEditor(); renderList(); toast('Bien supprimé');
+}
+function dupBien(){
+  const c = structuredClone(draft); delete c._isNew;
+  c.id = uid(); c.titre = (c.titre||'Sans titre')+' (copie)'; c.createdAt = c.updatedAt = new Date().toISOString();
+  state.biens.push(c); save(); closeEditor(); renderList(); toast('Bien dupliqué');
+}
+
+/* ---------- paramètres ---------- */
+let sDraft = null;
+function openSettings(){
+  sDraft = structuredClone(state.settings);
+  draft = null;
+  renderSettings();
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+}
+function renderSettings(){
+  $('#modal').innerHTML = `
+    <div class="modal-head"><h2>Paramètres</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+    <div class="modal-body">
+      <h4 class="sec">Associés (ceux qui notent)</h4>
+      ${sDraft.associes.map((a,i)=>`<div class="crit-row" style="grid-template-columns:1fr 34px"><input value="${esc(a)}" oninput="sDraft.associes[${i}]=this.value"><button class="x" onclick="sDraft.associes.splice(${i},1);renderSettings()">✕</button></div>`).join('')}
+      <button class="btn sm" onclick="sDraft.associes.push('');renderSettings()">+ Ajouter un associé</button>
+
+      <h4 class="sec">Critères de notation (poids 1 à 5)</h4>
+      ${sDraft.criteres.map((c,i)=>`<div class="crit-row"><input value="${esc(c.label)}" oninput="sDraft.criteres[${i}].label=this.value"><input type="number" min="0" max="5" value="${c.poids}" oninput="sDraft.criteres[${i}].poids=Number(this.value)"><button class="x" onclick="sDraft.criteres.splice(${i},1);renderSettings()">✕</button></div>`).join('')}
+      <button class="btn sm" onclick="sDraft.criteres.push({id:'c'+Date.now().toString(36),label:'Nouveau critère',poids:1});renderSettings()">+ Ajouter un critère</button>
+
+      <h4 class="sec">Importer une annonce Leboncoin en 1 clic</h4>
+      <p class="hint">Glissez ce bouton dans votre barre de favoris (affichez-la avec Ctrl/Cmd + Maj + B). Ensuite, sur une annonce Leboncoin, cliquez sur le favori : le bien s'ouvre ici avec les photos, le prix, la surface, la ville, les pièces et le DPE. Fonctionne aussi (photo + titre) sur la plupart des autres sites d'annonces.</p>
+      <p><a class="bm" href="${esc(bookmarkletHref())}" onclick="event.preventDefault();toast('Glissez ce bouton dans la barre de favoris')">+ ImmoTrack</a></p>
+
+      <h4 class="sec">Valeurs par défaut des nouveaux biens</h4>
+      <div class="form">
+        <label class="f">Frais de notaire (%)<input type="number" step="any" value="${sDraft.notairePct}" oninput="sDraft.notairePct=Number(this.value)"></label>
+        <label class="f">Frais de vente (%)<input type="number" step="any" value="${sDraft.fraisVentePct}" oninput="sDraft.fraisVentePct=Number(this.value)"></label>
+        <label class="f">Imprévus travaux (%)<input type="number" step="any" value="${sDraft.imprevusPct}" oninput="sDraft.imprevusPct=Number(this.value)"></label>
+      </div>
+
+      <h4 class="sec">Données</h4>
+      <p class="hint">Les données sont enregistrées dans ce navigateur. Pour les partager, exportez le JSON et mettez-le dans <code>data/biens.json</code> sur le dépôt GitHub.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" onclick="reloadFromRepo()">Recharger depuis le dépôt (data/biens.json)</button>
+        <button class="btn danger" onclick="resetAll()">Tout effacer</button>
+      </div>
+    </div>
+    <div class="modal-foot"><div class="spacer"></div><button class="btn" onclick="closeEditor()">Annuler</button><button class="btn primary" onclick="saveSettings()">Enregistrer</button></div>`;
+}
+function saveSettings(){
+  // Si un associé est renommé, on garde ses notes
+  const old = state.settings.associes;
+  sDraft.associes = sDraft.associes.map(a=>a.trim()).filter(Boolean);
+  old.forEach((o,i)=>{ const nw = sDraft.associes[i]; if (nw && nw!==o) state.biens.forEach(b=>{ if (b.notes?.[o] && !b.notes[nw]){ b.notes[nw]=b.notes[o]; delete b.notes[o]; } }); });
+  state.settings = sDraft; save(); closeEditor(); renderAll(); toast('Paramètres enregistrés');
+}
+async function reloadFromRepo(){
+  if (!confirm('Remplacer les données de ce navigateur par celles du fichier data/biens.json du dépôt ?')) return;
+  try {
+    const r = await fetch('data/biens.json',{cache:'no-store'});
+    if (!r.ok) throw 0;
+    state = normalize(await r.json()); save(); closeEditor(); renderAll(); toast('Données rechargées depuis le dépôt');
+  } catch(e){ alert("Impossible de lire data/biens.json (le site doit être ouvert depuis GitHub Pages ou un serveur local)."); }
+}
+function resetAll(){
+  if (!confirm('Effacer TOUS les biens de ce navigateur ? Pensez à exporter avant.')) return;
+  state = { settings: structuredClone(DEFAULT_SETTINGS), biens: [] }; save(); closeEditor(); renderAll();
+}
+
+/* ---------- import / export ---------- */
+function download(name, content, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content],{type}));
+  a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function exportJson(){
+  download('biens.json', JSON.stringify({version:1, exportedAt:new Date().toISOString(), ...state}, null, 2), 'application/json');
+  toast('Export JSON téléchargé');
+}
+function exportCsv(){
+  const as = state.settings.associes;
+  const head = ['Titre','Type','Ville','Adresse','Statut','Stratégie','Surface','Pièces','DPE','Prix affiché','Prix négocié','Coût travaux','Coût total','Prix/m²','Loyer','Rendement brut %','Rendement net %','Cash-flow/mois','Prix revente','Marge revente','Marge %','Note globale',...as.map(a=>'Note '+a),'Lien'];
+  const rows = state.biens.map(b=>{const c=calc(b); const r=v=>v==null||isNaN(v)?'':Math.round(v*100)/100; return [b.titre,b.type,b.ville,b.adresse,lbl(STATUTS,b.statut),lbl(STRATS,b.strategie),b.surface,b.pieces,b.dpe,b.prixAffiche,b.prixNegocie,r(c.travaux+c.imprevus),r(c.coutTotal),r(c.prixM2),b.loyer,r(c.rendBrut),r(c.rendNet),r(c.cashflow),b.prixRevente,r(c.marge),r(c.margePct),r(score(b)),...as.map(a=>r(scoreAssoc(b,a))),b.lien];});
+  const csv = [head,...rows].map(r=>r.map(v=>{v=String(v??'').replace('.',',');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\n');
+  download('biens.csv', '﻿'+csv, 'text/csv;charset=utf-8');
+  toast('Export CSV téléchargé (ouvrable dans Excel)');
+}
+function importJson(file){
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const data = normalize(JSON.parse(rd.result));
+      const merge = state.biens.length && confirm(`Fichier lu : ${data.biens.length} bien(s).\n\nOK = fusionner avec les biens actuels (les biens identiques sont mis à jour)\nAnnuler = remplacer tout`);
+      if (merge){
+        data.biens.forEach(nb=>{ const i=state.biens.findIndex(b=>b.id===nb.id); if (i<0) state.biens.push(nb); else if (new Date(nb.updatedAt)>=new Date(state.biens[i].updatedAt)) state.biens[i]=nb; });
+      } else state = data;
+      save(); renderAll(); toast('Import terminé');
+    } catch(e){ alert('Fichier JSON invalide.'); }
+  };
+  rd.readAsText(file);
+}
+
+/* ---------- init ---------- */
+function renderFilters(){
+  $('#fStatut').innerHTML = `<option value="">Tous les statuts</option><option value="actifs">En cours (hors acheté/abandonné)</option>${STATUTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}`;
+  $('#fStrat').innerHTML = `<option value="">Toutes stratégies</option>${STRATS.slice(0,2).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}`;
+  $('#fStatut').value = ui.statut; $('#fStrat').value = ui.strat;
+}
+function renderAll(){ renderFilters(); renderList(); }
+
+$('#btnNew').onclick = () => openEditor();
+$('#btnSettings').onclick = openSettings;
+$('#btnExport').onclick = exportJson;
+$('#btnCsv').onclick = exportCsv;
+$('#btnImport').onclick = () => $('#fileImport').click();
+$('#fileImport').onchange = e => { if (e.target.files[0]) importJson(e.target.files[0]); e.target.value=''; };
+$('#q').oninput = e => { ui.q = e.target.value; renderList(); };
+$('#fStatut').onchange = e => { ui.statut = e.target.value; renderList(); };
+$('#fStrat').onchange = e => { ui.strat = e.target.value; renderList(); };
+$('#sortBy').onchange = e => { ui.sort = e.target.value; renderList(); };
+document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => {
+  ui.view = b.dataset.v;
+  document.querySelectorAll('#viewSeg button').forEach(x=>x.classList.toggle('on', x===b));
+  renderList();
+});
+$('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEditor(); });
+document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
+
+load().then(()=>{ renderAll(); handleHash(); });
+window.addEventListener('hashchange', handleHash);
+</script>
+</body>
+</html>

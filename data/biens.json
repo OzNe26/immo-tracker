@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "settings": {
+    "associes": ["Enzo", "Noé"],
+    "criteres": [
+      {"id": "emplacement", "label": "Emplacement", "poids": 3},
+      {"id": "quartier", "label": "Quartier / environnement", "poids": 2},
+      {"id": "transports", "label": "Transports & commodités", "poids": 1},
+      {"id": "etat", "label": "État général du bien", "poids": 2},
+      {"id": "reno", "label": "Facilité de la réno", "poids": 2},
+      {"id": "potloc", "label": "Potentiel locatif", "poids": 2},
+      {"id": "potpv", "label": "Potentiel de plus-value", "poids": 2},
+      {"id": "agencement", "label": "Agencement / luminosité", "poids": 1},
+      {"id": "prix", "label": "Prix / marge de négo", "poids": 2},
+      {"id": "coeur", "label": "Coup de cœur", "poids": 1}
+    ],
+    "notairePct": 8,
+    "fraisVentePct": 5,
+    "imprevusPct": 10
+  },
+  "biens": [
+    {
+      "id": "exemple-1",
+      "createdAt": "2026-12-03T10:00:00.000Z",
+      "updatedAt": "2026-12-03T10:00:00.000Z",
+      "titre": "EXEMPLE – T2 à rafraîchir proche centre",
+      "type": "Appartement",
+      "strategie": "location",
+      "statut": "visite",
+      "ville": "Reims",
+      "adresse": "Quartier Clairmarais",
+      "surface": 42,
+      "pieces": 2,
+      "dpe": "E",
+      "prixAffiche": 98000,
+      "prixNegocie": 92000,
+      "fraisNotairePct": 8,
+      "travaux": [
+        {"poste": "Peinture / sols", "cout": 4500, "priorite": "Indispensable"},
+        {"poste": "Cuisine équipée", "cout": 3500, "priorite": "Indispensable"},
+        {"poste": "Isolation / chauffage (gain DPE)", "cout": 6000, "priorite": "Conseillé"}
+      ],
+      "imprevusPct": 10,
+      "renoDescription": "Rafraîchissement complet + passage en DPE D minimum.",
+      "loyer": 590,
+      "vacanceMois": 1,
+      "chargesAn": 480,
+      "taxeFonciere": 750,
+      "assurance": 120,
+      "gestionPct": 0,
+      "apport": 15000,
+      "taux": 3.5,
+      "dureeAns": 20,
+      "prixRevente": 135000,
+      "fraisVentePct": 5,
+      "dureeOpMois": 6,
+      "notes": {
+        "Enzo": {"emplacement": 8, "quartier": 7, "transports": 8, "etat": 5, "reno": 7, "potloc": 8, "potpv": 6, "agencement": 6, "prix": 7, "coeur": 6},
+        "Noé": {"emplacement": 7, "quartier": 7, "transports": 9, "etat": 4, "reno": 6, "potloc": 8, "potpv": 7, "agencement": 7, "prix": 6, "coeur": 7}
+      },
+      "pointsForts": "Proche gare et tram, forte demande étudiante.",
+      "pointsFaibles": "DPE E : travaux énergétiques à prévoir.",
+      "journal": [
+        {"auteur": "Enzo", "date": "2026-12-03T10:00:00.000Z", "texte": "Bien d'exemple : supprimez-le quand vous aurez ajouté les vôtres."}
+      ],
+      "photos": []
+    }
+  ]
+}
