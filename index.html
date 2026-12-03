@@ -1100,13 +1100,14 @@ function renderSyncStatus(){
   const s = syncState.status;
   const map = {
     off:  ['#9aa29d', 'Synchro désactivée'],
+    read: ['#7fb7e8', 'Lecture seule · ' + (syncState.at ? syncState.at.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : '')],
     idle: ['#9aa29d', 'Synchro…'],
     busy: ['#f2b84b', 'Synchronisation…'],
     ok:   ['#4cc38a', 'Synchronisé ' + (syncState.at ? syncState.at.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : '')],
     err:  ['#ff6b6b', 'Erreur de synchro']
   }[s];
   el.innerHTML = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${map[0]};margin-right:6px"></span>${map[1]}`;
-  el.title = s==='err' ? syncState.msg : s==='off' ? 'Cliquez pour activer la synchronisation entre vous deux' : 'Cliquez pour synchroniser maintenant';
+  el.title = s==='read' ? 'Vous voyez les annonces partagées. Pour que vos ajouts soient envoyés à votre associé, activez la synchro (Paramètres).' : s==='err' ? syncState.msg : s==='off' ? 'Cliquez pour activer la synchronisation entre vous deux' : 'Cliquez pour synchroniser maintenant';
 }
 function syncSettingsHtml(){
   const c = syncCfg;
@@ -1163,6 +1164,18 @@ async function handleSyncInvite(){
     else alert('La synchro a échoué : ' + syncState.msg);
   } catch(e){ alert("Lien d'invitation invalide."); }
   return true;
+}
+// Sans jeton : on lit quand même la dernière version publiée sur le site (lecture seule)
+async function pullPublic(){
+  if (syncCfg.token) return;
+  try {
+    const r = await fetch('data/biens.json?t=' + Date.now(), { cache:'no-store' });
+    if (!r.ok) return;
+    const remote = normalize(await r.json());
+    const merged = mergeStates(state, remote);
+    if (canonical(merged) !== canonical(state)){ state = merged; localStorage.setItem(STORE_KEY, JSON.stringify(state)); refreshAfterSync(); }
+    syncState.status = 'read'; syncState.at = new Date(); renderSyncStatus();
+  } catch(e){}
 }
 async function testSync(){
   readSyncInputs();
@@ -1588,8 +1601,8 @@ document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => {
 $('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEditor(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
 
-load().then(async ()=>{ renderAll(); renderSyncStatus(); if (await handleSyncInvite()) return; handleHash(); if (syncCfg.token) syncNow(); });
-setInterval(()=>{ if (syncCfg.token && document.visibilityState==='visible' && !syncState.busy) syncNow(); }, 60000);
+load().then(async ()=>{ renderAll(); renderSyncStatus(); if (await handleSyncInvite()) return; handleHash(); if (syncCfg.token) syncNow(); else pullPublic(); });
+setInterval(()=>{ if (document.visibilityState!=='visible') return; if (syncCfg.token){ if (!syncState.busy) syncNow(); } else pullPublic(); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && syncCfg.token) syncNow(); });
 window.addEventListener('hashchange', handleHash);
 </script>
