@@ -166,7 +166,7 @@ h4.sec:first-child{margin-top:0}
   <img src="icons/logo.svg" alt="" class="logo">
   <h1>ImmoTrack</h1>
   <div class="spacer"></div>
-  <span class="sync" id="syncStatus" onclick="if(syncCfg.token)syncNow();else{localStorage.removeItem('immotrack-lecture');checkAccesPartage().then(()=>{if(!$('#ov').classList.contains('open'))openSettings()})}"></span>
+  <span class="sync" id="syncStatus" onclick="syncNow()"></span>
   <button class="btn ghost" id="btnSettings">Paramètres</button>
   <button class="btn ghost" id="btnImport">Importer</button>
   <button class="btn ghost" id="btnExport">Exporter JSON</button>
@@ -891,8 +891,8 @@ function renderSettings(){
   $('#modal').innerHTML = `
     <div class="modal-head"><h2>Paramètres</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
     <div class="modal-body">
-      ${syncSettingsHtml()}
-      ${syncCfg.token ? accesPartageHtml() : ''}
+      <h4 class="sec">Partage en temps réel</h4>
+      <p class="hint">✅ Activé : toute personne qui ouvre le lien du site voit les mêmes biens et peut les modifier. Les changements apparaissent instantanément chez les autres. Pensez à faire de temps en temps un « Exporter JSON » comme sauvegarde.</p>
       <h4 class="sec">Associés (ceux qui notent)</h4>
       ${sDraft.associes.map((a,i)=>`<div class="crit-row" style="grid-template-columns:1fr 34px"><input value="${esc(a)}" oninput="sDraft.associes[${i}]=this.value"><button class="x" onclick="sDraft.associes.splice(${i},1);renderSettings()">✕</button></div>`).join('')}
       <button class="btn sm" onclick="sDraft.associes.push('');renderSettings()">+ Ajouter un associé</button>
@@ -927,7 +927,7 @@ function renderSettings(){
       </div>
 
       <h4 class="sec">Données</h4>
-      <p class="hint">Les données sont enregistrées dans ce navigateur${syncCfg.token?' et synchronisées sur GitHub':''}. Sans synchro, partagez-les avec Exporter / Importer.</p>
+      <p class="hint">Les biens sont enregistrés dans la base partagée (et en copie dans ce navigateur).</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn" onclick="reloadFromRepo()">Recharger depuis le dépôt (data/biens.json)</button>
         <button class="btn danger" onclick="resetAll()">Tout effacer</button>
@@ -940,7 +940,6 @@ function saveSettings(){
   const old = state.settings.associes;
   sDraft.associes = sDraft.associes.map(a=>a.trim()).filter(Boolean);
   old.forEach((o,i)=>{ const nw = sDraft.associes[i]; if (nw && nw!==o) state.biens.forEach(b=>{ if (b.notes?.[o] && !b.notes[nw]){ b.notes[nw]=b.notes[o]; delete b.notes[o]; } }); });
-  readSyncInputs();
   state.settings = sDraft; state.settingsUpdatedAt = new Date().toISOString(); save(); closeEditor(); renderAll(); toast('Paramètres enregistrés');
 }
 async function reloadFromRepo(){
@@ -1019,7 +1018,7 @@ function defaultSyncCfg(){
   return { token:'', owner, repo, branch:'main', path:'data/biens.json' };
 }
 let syncCfg = Object.assign(defaultSyncCfg(), JSON.parse(localStorage.getItem(SYNC_KEY) || '{}'));
-let syncState = { status: syncCfg.token ? 'idle' : 'off', at:null, msg:'' , busy:false, again:false };
+let syncState = { status: 'idle', at:null, msg:'' , busy:false, again:false };
 let syncTimer = null;
 
 function b64enc(str){ const bytes = new TextEncoder().encode(str); let bin=''; for (let i=0;i<bytes.length;i+=8192) bin += String.fromCharCode.apply(null, bytes.subarray(i,i+8192)); return btoa(bin); }
@@ -1063,35 +1062,64 @@ function mergeStates(a, b){
   const useA = new Date(a.settingsUpdatedAt || 0) >= new Date(b.settingsUpdatedAt || 0);
   return { settings: useA ? a.settings : b.settings, settingsUpdatedAt: useA ? a.settingsUpdatedAt : b.settingsUpdatedAt, deleted, biens };
 }
-function scheduleSync(){
-  if (!syncCfg.token) return;
-  clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1200);
+/* ---------- Base de données partagée en temps réel (Firebase) ----------
+   Pas de compte ni de mot de passe : toute personne qui ouvre le site peut lire et modifier les biens. */
+const FB_URL = 'https://immotrack-c3272-default-rtdb.europe-west1.firebasedatabase.app/immotrack/state.json';
+async function fbGet(){
+  const r = await fetch(FB_URL + '?t=' + Date.now(), { headers: { 'X-Firebase-ETag':'true' }, cache:'no-store' });
+  if (!r.ok) throw new Error('Base de données injoignable (' + r.status + ')');
+  const etag = r.headers.get('ETag'); const v = await r.json();
+  return { data: typeof v === 'string' ? JSON.parse(v) : null, etag };
 }
+async function fbPut(text, etag){
+  const r = await fetch(FB_URL, { method:'PUT', headers: etag ? { 'if-match': etag } : {}, body: JSON.stringify(text) });
+  if (r.status === 412){ const e = new Error('conflit'); e.conflict = true; throw e; }
+  if (!r.ok) throw new Error('Enregistrement refusé (' + r.status + ')');
+}
+function scheduleSync(){ clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 300); }
 async function syncNow(){
-  if (!syncCfg.token || !syncCfg.owner || !syncCfg.repo){ syncState.status='off'; renderSyncStatus(); return; }
   if (syncState.busy){ syncState.again = true; return; }
-  syncState.busy = true; syncState.status = 'busy'; renderSyncStatus();
+  syncState.busy = true; if (syncState.status !== 'ok') { syncState.status = 'busy'; renderSyncStatus(); }
   try {
-    for (let attempt=0; attempt<3; attempt++){
-      const remote = await ghGet();
+    for (let attempt=0; attempt<4; attempt++){
+      const remote = await fbGet();
       const remoteState = remote.data ? normalize(remote.data) : null;
       const merged = mergeStates(state, remoteState);
       const text = canonical(merged);
       const changedLocal = canonical(state) !== text;
       state = merged; localStorage.setItem(STORE_KEY, JSON.stringify(state));
-      if (!remoteState || canonical(remoteState) !== text){
-        try { await ghPut(text, remote.sha); }
-        catch(e){ if (e.conflict && attempt<2) continue; throw e; }
-      }
       if (changedLocal) refreshAfterSync();
+      if (!remoteState || canonical(remoteState) !== text){
+        try { await fbPut(text, remote.etag); }
+        catch(e){ if (e.conflict && attempt<3) continue; throw e; }
+      }
       break;
     }
     syncState.status = 'ok'; syncState.at = new Date(); syncState.msg = '';
-  } catch(e){
-    syncState.status = 'err'; syncState.msg = e.message || String(e);
-  }
+  } catch(e){ syncState.status = 'err'; syncState.msg = e.message || String(e); }
   syncState.busy = false; renderSyncStatus();
   if (syncState.again){ syncState.again = false; scheduleSync(); }
+}
+// Réception en direct des modifications de l'autre
+let es = null;
+function startRealtime(){
+  if (!window.EventSource) return;
+  try { es && es.close(); } catch(e){}
+  es = new EventSource(FB_URL);
+  es.addEventListener('put', ev => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.path !== '/' || typeof msg.data !== 'string') return;
+      const remote = normalize(JSON.parse(msg.data));
+      const merged = mergeStates(state, remote);
+      const changed = canonical(merged) !== canonical(state);
+      state = merged; localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      if (changed) refreshAfterSync();
+      if (canonical(remote) !== canonical(state)) scheduleSync();   // on a des modifs locales à envoyer
+      syncState.status = 'ok'; syncState.at = new Date(); renderSyncStatus();
+    } catch(e){}
+  });
+  es.onerror = () => { clearTimeout(es._t); es._t = setTimeout(()=>{ if (!syncState.busy) syncNow(); }, 2000); };
 }
 function refreshAfterSync(){
   renderFilters(); renderList();
@@ -1100,15 +1128,13 @@ function renderSyncStatus(){
   const el = document.getElementById('syncStatus'); if (!el) return;
   const s = syncState.status;
   const map = {
-    off:  ['#9aa29d', 'Synchro désactivée'],
-    read: ['#7fb7e8', 'Lecture seule · ' + (syncState.at ? syncState.at.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : '')],
-    idle: ['#9aa29d', 'Synchro…'],
+    idle: ['#9aa29d', 'Connexion…'],
     busy: ['#f2b84b', 'Synchronisation…'],
-    ok:   ['#4cc38a', 'Synchronisé ' + (syncState.at ? syncState.at.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : '')],
-    err:  ['#ff6b6b', 'Erreur de synchro']
+    ok:   ['#4cc38a', 'En direct · partagé'],
+    err:  ['#ff6b6b', 'Hors ligne']
   }[s];
   el.innerHTML = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${map[0]};margin-right:6px"></span>${map[1]}`;
-  el.title = s==='read' ? 'Lecture seule. Cliquez pour entrer le mot de passe et pouvoir modifier.' : s==='err' ? syncState.msg : s==='off' ? 'Cliquez pour activer la synchronisation entre vous deux' : 'Cliquez pour synchroniser maintenant';
+  el.title = s==='err' ? syncState.msg : 'Les modifications apparaissent instantanément chez tous ceux qui ont le lien. Cliquez pour resynchroniser.';
 }
 function syncSettingsHtml(){
   const c = syncCfg;
@@ -1672,15 +1698,10 @@ document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => {
 $('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEditor(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
 
-load().then(async ()=>{ renderAll(); renderSyncStatus(); if (await handleSyncInvite()) return; handleHash(); if (syncCfg.token) syncNow(); else { pullPublic(); checkAccesPartage(); } });
-// Avec jeton : vérification toutes les 10 s (quasi instantané). Sans jeton : lecture de la version publique chaque minute.
-let lastPublicPull = 0;
-setInterval(()=>{
-  if (document.visibilityState!=='visible') return;
-  if (syncCfg.token){ if (!syncState.busy) syncNow(); }
-  else if (Date.now() - lastPublicPull > 60000){ lastPublicPull = Date.now(); pullPublic(); }
-}, 10000);
-document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && syncCfg.token) syncNow(); });
+load().then(()=>{ renderAll(); renderSyncStatus(); handleHash(); syncNow(); startRealtime(); });
+// Filet de sécurité si le direct est coupé
+setInterval(()=>{ if (document.visibilityState==='visible' && !syncState.busy) syncNow(); }, 30000);
+document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible') syncNow(); });
 window.addEventListener('hashchange', handleHash);
 </script>
 </body>

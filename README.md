@@ -18,19 +18,14 @@ Outil simple pour suivre les biens immobiliers qu'on repère, pour de la **locat
 - **Synchronisation automatique** entre vous deux via GitHub.
 - Export JSON et CSV (Excel).
 
-## Synchronisation automatique (une fois, sur chaque appareil)
+## Partage en temps réel
 
-1. Créez un jeton sur https://github.com/settings/personal-access-tokens/new :
-   - **Repository access** : *Only select repositories* → le dépôt des données ;
-   - **Permissions → Contents** : *Read and write* ;
-   - cliquez sur *Generate token* et copiez-le.
-2. Dans ImmoTrack, ouvrez **Paramètres → Synchronisation**, collez le jeton, puis cliquez sur **Enregistrer et synchroniser**.
-3. Toujours dans Paramètres, choisissez un **mot de passe partagé**, puis cliquez sur **Activer l'accès partagé**.
-4. Noé (et vos autres appareils) ouvrent simplement le lien du site et tapent ce mot de passe une seule fois.
+Les biens sont stockés dans une base de données Firebase (Realtime Database, projet `immotrack-c3272`, hébergée en Belgique). Il n'y a ni compte ni mot de passe : toute personne qui ouvre le lien du site voit les mêmes biens et peut les modifier. Les changements apparaissent instantanément chez les autres.
 
-Chaque modification est envoyée dans `data/biens.json`. La liste se met à jour chez l'autre en moins de 10 secondes. Les deux versions sont fusionnées bien par bien : la modification la plus récente gagne, et les suppressions sont partagées.
-
-🔒 Ce dépôt est public, donc le fichier des biens aussi. Pour une liste privée, créez un dépôt **privé** (par exemple `immo-data`), incluez-le dans le jeton, et indiquez son nom dans le champ « Dépôt ».
+- Seule la partie `immotrack` de la base est accessible. Le reste est verrouillé.
+- Les biens sont fusionnés un par un : la modification la plus récente gagne, et les suppressions sont partagées.
+- Faites de temps en temps un **Exporter JSON** comme sauvegarde.
+- Console : https://console.firebase.google.com/project/immotrack-c3272/database
 
 ## Mettre en ligne sur GitHub Pages
 
