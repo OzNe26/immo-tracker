@@ -402,7 +402,6 @@ function renderList(){
 function cardHtml(b){
   const c = calc(b), s = score(b);
   const showLoc = b.strategie !== 'revente', showRev = b.strategie !== 'location';
-  const assoc = state.settings.associes.map(a=>`${esc(a)} ${sc(scoreAssoc(b,a))}`).join(' · ');
   const img = mainPhoto(b);
   const photo = img ? `style="background-image:url('${esc(img)}')"` : '';
   return `<article class="card" onclick="openEditor('${b.id}')">
@@ -413,7 +412,6 @@ function cardHtml(b){
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
       <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}</div>
-      <div class="assoc-scores">${assoc}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -787,6 +785,7 @@ function handleHash(){
   if (exist){ toast('Cette annonce est déjà dans la liste'); openEditor(exist.id); return; }
   openEditor();
   const t = mapType(d.typeLabel); delete d.typeLabel; delete d._src;
+  if (Array.isArray(d.photos)) d.photos = d.photos.slice(0,1);  // une seule photo suffit
   if (t) draft.type = t;
   for (const k of ['lien','titre','prixAffiche','ville','adresse','surface','pieces','dpe','descriptionAnnonce','photos'])
     if (d[k] != null && d[k] !== '' && !(typeof d[k]==='number' && isNaN(d[k]))) draft[k] = d[k];
@@ -795,7 +794,7 @@ function handleHash(){
   const manque=Object.keys(labels).filter(k=>k==='photos'?!(draft.photos||[]).length:(draft[k]==null||draft[k]===''));
   renderEditor();
   const fm=document.getElementById('fetchMsg');
-  if (fm) fm.innerHTML = manque.length ? `<span style="color:var(--warn)">À compléter à la main : ${manque.map(k=>labels[k]).join(', ')}</span>` : `<span style="color:var(--good)">Toutes les infos principales ont été récupérées (${(draft.photos||[]).length} photos).</span>`;
+  if (fm) fm.innerHTML = manque.length ? `<span style="color:var(--warn)">À compléter à la main : ${manque.map(k=>labels[k]).join(', ')}</span>` : `<span style="color:var(--good)">Toutes les infos principales ont été récupérées .</span>`;
   toast(manque.length ? 'Annonce importée — quelques champs à compléter' : 'Annonce importée : vérifiez puis enregistrez');
 }
 
