@@ -1130,7 +1130,10 @@ function syncSettingsHtml(){
     <label class="f">Fichier<input id="syPath" value="${esc(c.path)}"></label>
   </div>
   <p class="hint">🔒 Le dépôt du site est public : le fichier des biens l'est donc aussi. Pour garder votre liste privée, créez un second dépôt <b>privé</b> (ex : <code>immo-data</code>), donnez-lui accès dans le jeton, et indiquez son nom dans « Dépôt ».</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" onclick="testSync()">Enregistrer et synchroniser</button><span id="syMsg" class="hint" style="margin:0"></span></div>`;
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" onclick="testSync()">Enregistrer et synchroniser</button>
+    ${c.token?`<button class="btn primary" onclick="copyInvite()">🔗 Copier le lien d'invitation pour votre associé</button>`:''}
+    <span id="syMsg" class="hint" style="margin:0"></span></div>
+  ${c.token?`<p class="hint">Envoyez ce lien en privé (SMS, WhatsApp…) : en l'ouvrant, la synchro est activée automatiquement sur son téléphone ou son ordinateur. Il contient votre jeton, ne le publiez pas.</p>`:''}`;
 }
 function readSyncInputs(){
   const g = id => (document.getElementById(id)?.value || '').trim();
@@ -1142,13 +1145,33 @@ function readSyncInputs(){
   else if (changed) syncState.status = 'idle';
   renderSyncStatus();
 }
+function copyInvite(){
+  readSyncInputs();
+  const link = location.href.split('#')[0] + '#sync=' + encodeURIComponent(b64enc(JSON.stringify(syncCfg)));
+  const done = () => toast("Lien d'invitation copié : envoyez-le à votre associé");
+  if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, () => prompt('Copiez ce lien :', link));
+  else prompt('Copiez ce lien :', link);
+}
+async function handleSyncInvite(){
+  if (!location.hash.startsWith('#sync=')) return false;
+  try {
+    const cfg = JSON.parse(b64dec(decodeURIComponent(location.hash.slice(6))));
+    history.replaceState(null,'',location.pathname+location.search);
+    syncCfg = Object.assign(defaultSyncCfg(), cfg); localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg));
+    toast('Synchronisation activée ✓'); await syncNow();
+    if (syncState.status==='ok') toast('Synchronisé : ' + state.biens.length + ' bien(s)');
+    else alert('La synchro a échoué : ' + syncState.msg);
+  } catch(e){ alert("Lien d'invitation invalide."); }
+  return true;
+}
 async function testSync(){
   readSyncInputs();
   const m = document.getElementById('syMsg');
   if (!syncCfg.token){ m.textContent = 'Collez un jeton pour activer la synchro.'; return; }
   m.textContent = 'Synchronisation…';
   await syncNow();
-  m.innerHTML = syncState.status==='ok' ? '<span style="color:var(--good)">✓ Synchronisation réussie</span>' : `<span style="color:var(--bad)">${esc(syncState.msg)}</span>`;
+  if (syncState.status==='ok'){ renderSettings(); const m2 = document.getElementById('syMsg'); if (m2) m2.innerHTML = '<span style="color:var(--good)">✓ Synchronisation réussie</span>'; }
+  else m.innerHTML = `<span style="color:var(--bad)">${esc(syncState.msg)}</span>`;
 }
 
 /* ============================================================
@@ -1565,7 +1588,7 @@ document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => {
 $('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEditor(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
 
-load().then(()=>{ renderAll(); handleHash(); renderSyncStatus(); if (syncCfg.token) syncNow(); });
+load().then(async ()=>{ renderAll(); renderSyncStatus(); if (await handleSyncInvite()) return; handleHash(); if (syncCfg.token) syncNow(); });
 setInterval(()=>{ if (syncCfg.token && document.visibilityState==='visible' && !syncState.busy) syncNow(); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && syncCfg.token) syncNow(); });
 window.addEventListener('hashchange', handleHash);
