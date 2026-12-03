@@ -129,7 +129,7 @@ h4.sec:first-child{margin-top:0}
 .dpe-row .arrow{font-size:12px;font-weight:700;color:var(--ink);display:none}
 .dpe-row.sel .arrow{display:inline}
 .dpe-info{font-size:13px;max-width:330px;padding:10px 12px;border-radius:10px;background:#fafbf9;border:1px solid var(--line)}
-.sync{font-size:12.5px;color:#cfd6d2;cursor:pointer;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);white-space:nowrap}
+.sync{cursor:pointer;padding:8px;border-radius:50%;display:inline-flex}
 .sync:hover{border-color:rgba(255,255,255,.5)}
 .ck-stats{display:flex;gap:16px;flex-wrap:wrap;font-weight:700;font-size:13px;padding:10px 12px;background:#fafbf9;border-radius:10px}
 .ck-row{display:grid;grid-template-columns:minmax(180px,1.2fr) auto 1fr;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
@@ -1133,8 +1133,9 @@ function renderSyncStatus(){
     ok:   ['#4cc38a', 'En direct · partagé'],
     err:  ['#ff6b6b', 'Hors ligne']
   }[s];
-  el.innerHTML = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${map[0]};margin-right:6px"></span>${map[1]}`;
-  el.title = s==='err' ? syncState.msg : 'Les modifications apparaissent instantanément chez tous ceux qui ont le lien. Cliquez pour resynchroniser.';
+  el.innerHTML = `<span style="display:block;width:10px;height:10px;border-radius:50%;background:${map[0]};box-shadow:0 0 0 3px ${map[0]}33"></span>`;
+  el.setAttribute('aria-label', map[1]);
+  el.title = s==='err' ? map[1]+' : '+syncState.msg : map[1]+' — les modifications apparaissent instantanément chez tous ceux qui ont le lien. Cliquez pour resynchroniser.';
 }
 function syncSettingsHtml(){
   const c = syncCfg;
