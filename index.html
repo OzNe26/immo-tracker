@@ -156,6 +156,12 @@ h4.sec:first-child{margin-top:0}
 .menu-list button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:7px;cursor:pointer;font-weight:500}
 .menu-list button:hover{background:#f1f3ef}
 .menu-list hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+label.f{position:relative}
+.ac{position:absolute;top:100%;left:0;right:0;margin-top:4px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);z-index:60;overflow:hidden}
+.ac:empty{display:none}
+.ac div{padding:9px 12px;cursor:pointer;color:var(--ink);font-weight:600;font-size:14px}
+.ac div small{color:var(--muted);font-weight:400;margin-left:6px}
+.ac div.on,.ac div:hover{background:#eef3ef}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -528,7 +534,7 @@ function closeEditor(){ $('#ov').classList.remove('open'); document.body.style.o
 
 function F(k, label, type='text', extra=''){
   const v = draft[k] ?? '';
-  return `<label class="f ${extra.includes('full')?'full':''}">${label}<input type="${type}" data-k="${k}" value="${esc(v)}" ${type==='number'?'step="any"':''}></label>`;
+  return `<label class="f ${extra.includes('full')?'full':''}">${label}<input type="${type}" data-k="${k}" ${k==='ville'?'autocomplete="off" placeholder="ex : Reims, Fismes, 51100…"':''} value="${esc(v)}" ${type==='number'?'step="any"':''}></label>`;
 }
 function S(k, label, opts){
   return `<label class="f">${label}<select data-k="${k}">${opts.map(o=>{const [val,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${draft[k]===val?'selected':''}>${esc(t)}</option>`}).join('')}</select></label>`;
@@ -715,6 +721,7 @@ document.addEventListener('input', e => {
   if (el.dataset.k){
     draft[el.dataset.k] = el.type==='number' ? (el.value===''?null:Number(el.value)) : el.value;
     if (['adresse','ville'].includes(el.dataset.k)){ draft.lat = draft.lon = null; draft.insee = null; draft.geoType = ''; draft.dvf = null; }
+    if (el.dataset.k === 'ville') villeInput(el);
     renderSummary();
   } else if (el.dataset.tr !== undefined){
     const t = draft.travaux[+el.dataset.tr];
@@ -1719,6 +1726,55 @@ function addLoyer(){
   else { const d = new Date(); mois = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
   L.push({ mois, montant: n(draft.suivi.locataire?.loyer) || n(draft.loyer) || null, recu:false }); renderEditor();
 }
+
+/* ---------- Autocomplétion des villes (communes françaises, geo.api.gouv.fr) ---------- */
+let acTimer = null, acSeq = 0;
+function acBox(el){
+  let box = el.parentElement.querySelector('.ac');
+  if (!box){ box = document.createElement('div'); box.className = 'ac'; el.parentElement.appendChild(box); }
+  return box;
+}
+function villeInput(el){
+  clearTimeout(acTimer);
+  const q = el.value.trim(), box = acBox(el);
+  if (q.length < 2){ box.innerHTML = ''; return; }
+  const seq = ++acSeq;
+  acTimer = setTimeout(async () => {
+    try {
+      const isCp = /^\d{2,5}$/.test(q);
+      const url = `https://geo.api.gouv.fr/communes?${isCp ? 'codePostal' : 'nom'}=${encodeURIComponent(q)}&fields=nom,code,codesPostaux,centre,departement&boost=population&limit=7`;
+      if (isCp && q.length < 5){ box.innerHTML = ''; return; }
+      const arr = await (await fetch(url)).json();
+      if (seq !== acSeq) return;
+      box._arr = arr; box._i = -1;
+      box.innerHTML = arr.map((c,i) => `<div data-i="${i}">${esc(c.nom)}<small>${esc((c.codesPostaux||[])[0]||'')} · ${esc(c.departement?.nom||'')}</small></div>`).join('');
+    } catch(e){ box.innerHTML = ''; }
+  }, 180);
+}
+function villeChoose(box, i){
+  const c = box._arr?.[i]; if (!c || !draft) return;
+  const cp = (c.codesPostaux||[])[0] || '';
+  draft.ville = c.nom; draft.insee = c.code;
+  if (!draft.adresse || /^\d{5}$/.test(draft.adresse)) draft.adresse = cp;
+  if (c.centre){ draft.lon = c.centre.coordinates[0]; draft.lat = c.centre.coordinates[1]; draft.geoType = 'municipality'; draft.geoLabel = `${c.nom} ${cp}`; }
+  draft.dvf = null;
+  box.innerHTML = ''; renderEditor();
+}
+document.addEventListener('mousedown', e => {
+  const it = e.target.closest('.ac div'); if (!it) return;
+  e.preventDefault(); villeChoose(it.parentElement, +it.dataset.i);
+});
+document.addEventListener('keydown', e => {
+  const el = e.target; if (el.dataset?.k !== 'ville') return;
+  const box = el.parentElement.querySelector('.ac'); if (!box || !box._arr?.length || !box.innerHTML) return;
+  const n = box._arr.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    e.preventDefault(); box._i = ((box._i ?? -1) + (e.key==='ArrowDown'?1:-1) + n) % n;
+    [...box.children].forEach((d,i)=>d.classList.toggle('on', i===box._i));
+  } else if (e.key === 'Enter'){ e.preventDefault(); villeChoose(box, box._i >= 0 ? box._i : 0); }
+  else if (e.key === 'Escape'){ box.innerHTML = ''; e.stopPropagation(); }
+}, true);
+document.addEventListener('focusout', e => { if (e.target.dataset?.k === 'ville') setTimeout(()=>{ const b = e.target.parentElement?.querySelector('.ac'); if (b) b.innerHTML=''; }, 150); });
 
 /* ---------- init ---------- */
 function renderFilters(){
