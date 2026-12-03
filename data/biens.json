@@ -1,18 +1,61 @@
 {
   "version": 1,
   "settings": {
-    "associes": ["Enzo", "Noé"],
+    "associes": [
+      "Enzo",
+      "Noé"
+    ],
     "criteres": [
-      {"id": "emplacement", "label": "Emplacement", "poids": 3},
-      {"id": "quartier", "label": "Quartier / environnement", "poids": 2},
-      {"id": "transports", "label": "Transports & commodités", "poids": 1},
-      {"id": "etat", "label": "État général du bien", "poids": 2},
-      {"id": "reno", "label": "Facilité de la réno", "poids": 2},
-      {"id": "potloc", "label": "Potentiel locatif", "poids": 2},
-      {"id": "potpv", "label": "Potentiel de plus-value", "poids": 2},
-      {"id": "agencement", "label": "Agencement / luminosité", "poids": 1},
-      {"id": "prix", "label": "Prix / marge de négo", "poids": 2},
-      {"id": "coeur", "label": "Coup de cœur", "poids": 1}
+      {
+        "id": "emplacement",
+        "label": "Emplacement",
+        "poids": 3
+      },
+      {
+        "id": "quartier",
+        "label": "Quartier / environnement",
+        "poids": 2
+      },
+      {
+        "id": "transports",
+        "label": "Transports & commodités",
+        "poids": 1
+      },
+      {
+        "id": "etat",
+        "label": "État général du bien",
+        "poids": 2
+      },
+      {
+        "id": "reno",
+        "label": "Facilité de la réno",
+        "poids": 2
+      },
+      {
+        "id": "potloc",
+        "label": "Potentiel locatif",
+        "poids": 2
+      },
+      {
+        "id": "potpv",
+        "label": "Potentiel de plus-value",
+        "poids": 2
+      },
+      {
+        "id": "agencement",
+        "label": "Agencement / luminosité",
+        "poids": 1
+      },
+      {
+        "id": "prix",
+        "label": "Prix / marge de négo",
+        "poids": 2
+      },
+      {
+        "id": "coeur",
+        "label": "Coup de cœur",
+        "poids": 1
+      }
     ],
     "notairePct": 8,
     "fraisVentePct": 5,
@@ -36,9 +79,21 @@
       "prixNegocie": 92000,
       "fraisNotairePct": 8,
       "travaux": [
-        {"poste": "Peinture / sols", "cout": 4500, "priorite": "Indispensable"},
-        {"poste": "Cuisine équipée", "cout": 3500, "priorite": "Indispensable"},
-        {"poste": "Isolation / chauffage (gain DPE)", "cout": 6000, "priorite": "Conseillé"}
+        {
+          "poste": "Peinture / sols",
+          "cout": 4500,
+          "priorite": "Indispensable"
+        },
+        {
+          "poste": "Cuisine équipée",
+          "cout": 3500,
+          "priorite": "Indispensable"
+        },
+        {
+          "poste": "Isolation / chauffage (gain DPE)",
+          "cout": 6000,
+          "priorite": "Conseillé"
+        }
       ],
       "imprevusPct": 10,
       "renoDescription": "Rafraîchissement complet + passage en DPE D minimum.",
@@ -55,15 +110,179 @@
       "fraisVentePct": 5,
       "dureeOpMois": 6,
       "notes": {
-        "Enzo": {"emplacement": 8, "quartier": 7, "transports": 8, "etat": 5, "reno": 7, "potloc": 8, "potpv": 6, "agencement": 6, "prix": 7, "coeur": 6},
-        "Noé": {"emplacement": 7, "quartier": 7, "transports": 9, "etat": 4, "reno": 6, "potloc": 8, "potpv": 7, "agencement": 7, "prix": 6, "coeur": 7}
+        "Enzo": {
+          "emplacement": 8,
+          "quartier": 7,
+          "transports": 8,
+          "etat": 5,
+          "reno": 7,
+          "potloc": 8,
+          "potpv": 6,
+          "agencement": 6,
+          "prix": 7,
+          "coeur": 6
+        },
+        "Noé": {
+          "emplacement": 7,
+          "quartier": 7,
+          "transports": 9,
+          "etat": 4,
+          "reno": 6,
+          "potloc": 8,
+          "potpv": 7,
+          "agencement": 7,
+          "prix": 6,
+          "coeur": 7
+        }
       },
       "pointsForts": "Proche gare et tram, forte demande étudiante.",
       "pointsFaibles": "DPE E : travaux énergétiques à prévoir.",
       "journal": [
-        {"auteur": "Enzo", "date": "2026-12-03T10:00:00.000Z", "texte": "Bien d'exemple : supprimez-le quand vous aurez ajouté les vôtres."}
+        {
+          "auteur": "Enzo",
+          "date": "2026-12-03T10:00:00.000Z",
+          "texte": "Bien d'exemple : supprimez-le quand vous aurez ajouté les vôtres."
+        }
       ],
       "photos": []
+    },
+    {
+      "travaux": [],
+      "imprevusPct": 10,
+      "renoDescription": "",
+      "dureeTravauxMois": null,
+      "loyer": null,
+      "vacanceMois": 1,
+      "chargesAn": null,
+      "taxeFonciere": null,
+      "assurance": null,
+      "gestionPct": 0,
+      "apport": null,
+      "taux": 3.5,
+      "dureeAns": 20,
+      "prixRevente": null,
+      "fraisVentePct": 5,
+      "dureeOpMois": 6,
+      "notes": {},
+      "pointsForts": "",
+      "pointsFaibles": "",
+      "journal": [],
+      "checklist": {},
+      "customChecks": [],
+      "lat": null,
+      "lon": null,
+      "insee": null,
+      "geoLabel": "",
+      "geoType": "",
+      "dvf": null,
+      "prixM2Marche": null,
+      "objRendNet": null,
+      "objCashflow": null,
+      "objMarge": null,
+      "objMargePct": null,
+      "regimeLoc": null,
+      "regimeRev": null,
+      "suivi": {
+        "devis": [],
+        "locataire": {},
+        "loyers": [],
+        "vente": {}
+      },
+      "prixNegocie": null,
+      "fraisAgence": null,
+      "fraisNotairePct": 8,
+      "fraisDivers": null,
+      "annee": null,
+      "dateVisite": "",
+      "contact": "",
+      "ville": "",
+      "adresse": "",
+      "photo": "",
+      "type": "Maison",
+      "strategie": "location",
+      "statut": "repere",
+      "id": "0540565a-4874-41f5-9609-f6f118d0018c",
+      "createdAt": "2026-12-03T10:37:30.753Z",
+      "updatedAt": "2026-12-03T12:43:50.944Z",
+      "titre": "Pavillon 4 pièces ",
+      "lien": "https://www.leboncoin.fr/ad/ventes_immobilieres/3171707843",
+      "photos": [
+        "https://img.leboncoin.fr/api/v1/lbcpb1/images/80/c0/fe/80c0feab783504ffe3c289b64a5643b098ca520b.jpg?rule=ad-large"
+      ],
+      "descriptionAnnonce": "Pavillon 4 pièces 77 m²\n\nPavillon indépendant 77 m² – Vendu loué – Idéal investisseur\nÉdifié sur une parcelle entièrement clôturée de 325 m², ce pavillon indépendant de 77 m² représente une opportunité intéressante pour investisseur à la recherche d’un bien avec rentabilité immédiate.\nLa maison est vendue louée, avec un loyer mensuel de 600 € et un bail en cours.\nAu rez-de-chaussée, vous trouverez une grande pièce de vie comprenant un séjour et une cuisine semi-équipée.\nL’étage dessert un grand …\n\nVoir plus",
+      "surface": 77,
+      "pieces": 4,
+      "dpe": "G",
+      "prixAffiche": 89000
+    },
+    {
+      "travaux": [],
+      "imprevusPct": 10,
+      "renoDescription": "",
+      "dureeTravauxMois": null,
+      "loyer": null,
+      "vacanceMois": 1,
+      "chargesAn": null,
+      "taxeFonciere": null,
+      "assurance": null,
+      "gestionPct": 0,
+      "apport": null,
+      "taux": 3.5,
+      "dureeAns": 20,
+      "prixRevente": null,
+      "fraisVentePct": 5,
+      "dureeOpMois": 6,
+      "notes": {},
+      "pointsForts": "",
+      "pointsFaibles": "",
+      "journal": [],
+      "checklist": {},
+      "customChecks": [],
+      "lat": null,
+      "lon": null,
+      "insee": null,
+      "geoLabel": "",
+      "geoType": "",
+      "dvf": null,
+      "prixM2Marche": null,
+      "objRendNet": null,
+      "objCashflow": null,
+      "objMarge": null,
+      "objMargePct": null,
+      "regimeLoc": null,
+      "regimeRev": null,
+      "suivi": {
+        "devis": [],
+        "locataire": {},
+        "loyers": [],
+        "vente": {}
+      },
+      "prixNegocie": null,
+      "fraisAgence": null,
+      "fraisNotairePct": 8,
+      "fraisDivers": null,
+      "annee": null,
+      "dateVisite": "",
+      "contact": "",
+      "ville": "",
+      "adresse": "",
+      "photo": "",
+      "type": "Maison",
+      "strategie": "location",
+      "statut": "repere",
+      "id": "340edb91-4961-4ebd-9be0-43a763e10bd4",
+      "createdAt": "2026-12-03T10:41:14.069Z",
+      "updatedAt": "2026-12-03T12:43:49.339Z",
+      "titre": "Maison 5 pièces ",
+      "lien": "https://www.leboncoin.fr/ad/ventes_immobilieres/3299079819",
+      "photos": [
+        "https://img.leboncoin.fr/api/v1/lbcpb1/images/8c/06/07/8c0607d3c167482339397b63f60cb204ba968a1b.jpg?rule=ad-large"
+      ],
+      "descriptionAnnonce": "Maison 5 pièces 119 m²\n\nEn exclusivité, à 10 minutes de Fismes, sur la commune de Bourg et Comin, ensemble immobilier en pierre des années 1920, mitoyen des deux côtés, offrant un potentiel locatif. Ce bien se compose d'une maison de 71 m² (non louée, prévision de loyer après rénovation 650 euros) et d'un appartement indépendant de 48 m² actuellement loué 400 euros + 20 euros de charges. La maison comprend, au rez-de-chaussée, une entrée ouvrant sur une pièce de vie lumineuse de 33 m², une cuis…\n\nVoir plus",
+      "surface": 119,
+      "pieces": 5,
+      "dpe": "G",
+      "prixAffiche": 69900
     }
   ]
 }
