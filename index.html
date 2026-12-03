@@ -759,6 +759,16 @@ function addJournal(){
 function delJournal(i){ draft.journal.splice(i,1); renderEditor(); }
 
 /* ---------- photos & récupération d'annonces ---------- */
+// Supprime les doublons (même image avec un format ou une taille différents)
+function dedupePhotos(arr){
+  const vus = new Set(), out = [];
+  for (const u of arr || []){
+    if (!u) continue;
+    const k = String(u).split('?')[0].split('#')[0].toLowerCase();
+    if (vus.has(k)) continue; vus.add(k); out.push(u);
+  }
+  return out;
+}
 function mainPhoto(b){ return b.photo || (b.photos||[])[0] || ''; }
 function galleryHtml(d){
   const ph = d.photos||[];
@@ -811,7 +821,7 @@ function bookmarkletSource(){
       d.ville=T('.city');var ce=box.querySelector('.city'),cpm=ce&&ce.parentElement?ce.parentElement.textContent.match(/\d{5}/):null;if(cpm)d.adresse=cpm[0];
       d.typeLabel=T('.property-title-tag.is-category');
       var dp=T('.is-dpe').match(/\b[A-G]\b/g)||[];if(dp.length==1)d.dpe=dp[0];
-      var img=box.querySelector('img.carousel-image');if(img)d.photos=[img.currentSrc||img.src];
+      var img=box.querySelector('img.carousel-image[alt^="Aperçu"]')||box.querySelector('img.carousel-image');if(img)d.photos=[img.currentSrc||img.src];
       var links=[].map.call(box.querySelectorAll('a[href^="http"]'),function(a){return a.href;}).filter(function(h){return !/google\.|moteurimmo/.test(h);});
       d.lien=(links.filter(function(h){return /leboncoin\.fr/.test(h);})[0]||links[0]||'').split('?')[0];
       var desc=leaves.filter(function(x){return x.closest('.property-tabpanel');}).sort(function(a,b){return b.textContent.length-a.textContent.length;})[0];
@@ -822,7 +832,20 @@ function bookmarkletSource(){
       box.setAttribute('data-it','1');if(getComputedStyle(box).position==='static')box.style.position='relative';
       var b=document.createElement('button');b.textContent='+ ImmoTrack';
       b.style.cssText='position:absolute;top:8px;right:8px;z-index:20;background:#1f6f54;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)';
-      b.onclick=function(e){e.preventDefault();e.stopPropagation();window.open(APP+'#add='+encodeURIComponent(JSON.stringify(grab(box))),'_blank');b.textContent='✓ Envoyé';b.style.background='#5c9a3a';};
+      b.onclick=function(e){e.preventDefault();e.stopPropagation();
+        var w=window.open('about:blank','_blank');var d=grab(box);d.photos=d.photos||[];
+        var cnt=box.querySelector('.property-picture-count-value'),total=cnt?(+cnt.textContent.split('/')[1]||1):1;
+        var nx=box.querySelector('.carousel-button.right'),pv=box.querySelector('.carousel-button.left');
+        var connecte=!document.querySelector('a[href="/connexion"]');
+        var fin=function(){var u=APP+'#add='+encodeURIComponent(JSON.stringify(d));if(w)w.location.href=u;else window.open(u,'_blank');b.textContent='✓ Envoyé ('+d.photos.length+' photo'+(d.photos.length>1?'s':'')+')';b.style.background='#5c9a3a';};
+        if(!(connecte&&nx&&total>1)){fin();return;}
+        b.textContent='⏳ Photos…';var c=1,key=function(u){return String(u).split('?')[0];};
+        var step=function(){
+          var im=box.querySelector('img.carousel-image[alt^="Aperçu"]')||box.querySelector('img.carousel-image');var u=im&&(im.currentSrc||im.src);
+          if(u&&!d.photos.some(function(x){return key(x)===key(u);}))d.photos.push(u);
+          if(c>=total-1||d.photos.length>=40){for(var i=0;i<c;i++)pv&&pv.click();fin();return;}
+          c++;nx.click();setTimeout(step,350);};
+        nx.click();setTimeout(step,350);};
       box.appendChild(b);});};
     add();
     if(!window.__itObs){window.__itObs=new MutationObserver(add);window.__itObs.observe(document.body,{childList:true,subtree:true});}
@@ -840,7 +863,7 @@ function bookmarkletSource(){
     if(ad){src.push('données');
       set('titre',ad.subject);
       set('prixAffiche',Array.isArray(ad.price)?ad.price[0]:(ad.price||(ad.price_cents?ad.price_cents/100:null)));
-      var im=ad.images||{};set('photos',(im.urls_large||im.urls||[]).slice(0,15));
+      var im=ad.images||{};set('photos',(im.urls_large||im.urls||[]).slice(0,40));
       var L=ad.location||{};set('ville',L.city||L.city_label);set('adresse',[L.zipcode,L.district].filter(Boolean).join(' '));
       (ad.attributes||[]).forEach(function(a){var k=a.key,v=a.value;
         if(k=='square'||k=='surface')set('surface',num(v));
@@ -854,7 +877,7 @@ function bookmarkletSource(){
   try{[].forEach.call(document.querySelectorAll('script[type="application/ld+json"]'),function(sc){
     var j=JSON.parse(sc.textContent);[].concat(j['@graph']||j).forEach(function(o){if(!o||!o.name)return;src.push('ld');
       set('titre',o.name);var of=[].concat(o.offers||[])[0];if(of)set('prixAffiche',num(of.price));
-      var img=[].concat(o.image||[]).map(function(i){return typeof i=='string'?i:i&&i.url;}).filter(Boolean);if(img.length)set('photos',img.slice(0,15));
+      var img=[].concat(o.image||[]).map(function(i){return typeof i=='string'?i:i&&i.url;}).filter(Boolean);if(img.length)set('photos',img.slice(0,40));
       set('descriptionAnnonce',String(o.description||'').slice(0,1500));});});}catch(e){}
   /* 3) Texte affiché sur la page */
   var q=function(id){var e=document.querySelector('[data-qa-id="'+id+'"]');return e?e.innerText.trim():'';};
@@ -870,7 +893,8 @@ function bookmarkletSource(){
   var m2=function(p){var e=document.querySelector('meta[property="'+p+'"]');return e&&e.content;};
   set('titre',m2('og:title')||document.title);
   if(!d.photos||!d.photos.length){var imgs=[].slice.call(document.images).filter(function(i){return i.naturalWidth>400||/img\.leboncoin/.test(i.src);}).map(function(i){return i.currentSrc||i.src;});
-    var og=m2('og:image');if(og)imgs.unshift(og);d.photos=imgs.filter(function(u,i,a){return u&&a.indexOf(u)==i;}).slice(0,15);}
+    var og=m2('og:image');if(og)imgs.unshift(og);d.photos=imgs.slice(0,40);}
+  if(d.photos){var vus={};d.photos=d.photos.filter(function(u){var k=String(u).split('?')[0];if(!u||vus[k])return false;vus[k]=1;return true;});}
   set('descriptionAnnonce',m2('og:description')||'');
   d._src=src.join('+');
   window.open(APP+'#add='+encodeURIComponent(JSON.stringify(d)),'_blank');
@@ -897,7 +921,7 @@ function handleHash(){
   if (exist){ toast('Cette annonce est déjà dans la liste'); openEditor(exist.id); return; }
   openEditor();
   const t = mapType(d.typeLabel); delete d.typeLabel; delete d._src;
-  if (Array.isArray(d.photos)) d.photos = d.photos.slice(0,1);  // une seule photo suffit
+  if (Array.isArray(d.photos)) d.photos = dedupePhotos(d.photos);
   if (t) draft.type = t;
   for (const k of ['lien','titre','prixAffiche','ville','adresse','surface','pieces','dpe','descriptionAnnonce','photos'])
     if (d[k] != null && d[k] !== '' && !(typeof d[k]==='number' && isNaN(d[k]))) draft[k] = d[k];
@@ -914,6 +938,7 @@ function handleHash(){
 function saveBien(){
   const isNew = draft._isNew; delete draft._isNew;
   draft.updatedAt = new Date().toISOString();
+  draft.photos = dedupePhotos(draft.photos);
   const id = draft.id;
   if (isNew) state.biens.push(draft);
   else { const i = state.biens.findIndex(b=>b.id===draft.id); if (i<0) state.biens.push(draft); else state.biens[i] = draft; }
@@ -956,7 +981,7 @@ function renderSettings(){
 
       <h4 class="sec">Importer une annonce Leboncoin en 1 clic</h4>
       <p class="hint">Glissez ce bouton dans votre barre de favoris (affichez-la avec Ctrl/Cmd + Maj + B). Ensuite, sur une annonce Leboncoin, cliquez sur le favori : le bien s'ouvre ici avec les photos, le prix, la surface, la ville, les pièces et le DPE. Fonctionne aussi (photo + titre) sur la plupart des autres sites d'annonces.</p>
-      <p class="hint"><b>Bouton mis à jour (v3, compatible MoteurImmo)</b> : si vous aviez déjà le favori, supprimez-le et glissez celui-ci à la place.<br>Sur <b>MoteurImmo</b> : cliquez sur le favori dans la page de résultats, un bouton vert « + ImmoTrack » apparaît sur chaque annonce. Sur <b>Leboncoin</b> : cliquez sur le favori depuis l'annonce.</p>
+      <p class="hint"><b>Bouton mis à jour (v4 : toutes les photos, sans doublons)</b> : si vous aviez déjà le favori, supprimez-le et glissez celui-ci à la place.<br>Sur <b>MoteurImmo</b> : cliquez sur le favori dans la page de résultats, un bouton vert « + ImmoTrack » apparaît sur chaque annonce. Sur <b>Leboncoin</b> : cliquez sur le favori depuis l'annonce.</p>
       <p><a class="bm" href="${esc(bookmarkletHref())}" onclick="event.preventDefault();toast('Glissez ce bouton dans la barre de favoris')">+ ImmoTrack</a></p>
 
       <h4 class="sec">Valeurs par défaut des nouveaux biens</h4>
