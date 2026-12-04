@@ -2177,6 +2177,9 @@ async function annonceEnLigne(url){
   if (/n'est plus disponible|plus en ligne|n'existe plus|annonce (a été )?(supprimée|retirée|désactivée|expirée)|introuvable|page non trouvée|déjà vendu|bien (a été )?vendu|this (listing|page) (is no longer|does not exist)/i.test(texte)) return false;
   const ids = new URL(url).pathname.split(/[\/\-_.]/).filter(t => t.length >= 6 && /\d/.test(t));
   if (ids.length && D.url && !ids.some(id => String(D.url).includes(id) || texte.includes(id))) return false;   // redirigé ailleurs
+  // Une annonce a un titre avec un prix, une surface ou un nombre de pièces ; une page générique (« Toutes les annonces… ») non
+  const p = parseAnnonceTexte(D.title || '');
+  if (!p.prixAffiche && !p.surface && !p.pieces) return false;
   return true;
 }
 async function verifierAnnonces(){
