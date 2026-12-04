@@ -162,7 +162,7 @@ label.f{position:relative}
 .ac div{padding:9px 12px;cursor:pointer;color:var(--ink);font-weight:600;font-size:14px}
 .ac div small{color:var(--muted);font-weight:400;margin-left:6px}
 .ac div.on,.ac div:hover{background:#eef3ef}
-@media (max-width:640px){ #btnLink{padding:7px 9px;font-size:0} #btnLink::before{content:'🔗';font-size:16px} }
+@media (max-width:640px){ #btnLink{padding:7px 9px;font-size:0} #btnLink::before{content:'Lien';font-size:13px} }
 .ia-box{border:1px solid var(--line);border-radius:12px;padding:14px;background:#f7f9fc}
 .ia-head{display:flex;gap:14px;align-items:center}
 .ia-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px}
@@ -183,7 +183,7 @@ label.f{position:relative}
 .lb-nav:hover,.lb-x:hover{background:rgba(255,255,255,.3)}
 .lb-nav.l{left:18px}.lb-nav.r{right:18px}
 .lb-count{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;font-weight:600;background:rgba(0,0,0,.4);padding:4px 12px;border-radius:20px}
-@media (max-width:640px){ #btnStrat{padding:7px 9px;font-size:0} #btnStrat::before{content:'🎯';font-size:16px} }
+@media (max-width:640px){ #btnStrat{padding:7px 9px;font-size:0} #btnStrat::before{content:'Strat.';font-size:13px} }
 .strat-types{display:flex;flex-wrap:wrap;gap:8px}
 .strat-types label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13.5px}
 .strat-types input{width:auto}
@@ -207,15 +207,15 @@ label.f{position:relative}
   <div class="menu" id="menu">
     <button class="btn ghost" id="btnMenu" aria-haspopup="true">Menu ▾</button>
     <div class="menu-list" role="menu">
-      <button id="btnSettings" role="menuitem">⚙️ Paramètres</button>
+      <button id="btnSettings" role="menuitem">Paramètres</button>
       <hr>
-      <button id="btnImport" role="menuitem">📥 Importer</button>
-      <button id="btnExport" role="menuitem">💾 Exporter (JSON)</button>
-      <button id="btnCsv" role="menuitem">📊 Exporter pour Excel (CSV)</button>
+      <button id="btnImport" role="menuitem">Importer</button>
+      <button id="btnExport" role="menuitem">Exporter (JSON)</button>
+      <button id="btnCsv" role="menuitem">Exporter pour Excel (CSV)</button>
     </div>
   </div>
-  <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">🎯 Stratégie</button>
-  <button class="btn ghost" id="btnLink" onclick="openLinkAdder()" title="Ajouter une annonce en collant son lien">🔗 Ajouter un lien</button>
+  <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">Stratégie</button>
+  <button class="btn ghost" id="btnLink" onclick="openLinkAdder()" title="Ajouter une annonce en collant son lien">Ajouter un lien</button>
   <button class="btn primary" id="btnNew">+ Nouveau bien</button>
   <input type="file" id="fileImport" accept=".json,application/json" hidden>
 </header>
@@ -509,7 +509,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">🤖 Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">🤖 Auto ${sc(n.note)}/10</span>`:''})()}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">🎯 Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">⚠ ${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">Note auto ${sc(n.note)}/10</span>`:''})()}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -602,7 +602,7 @@ function renderSummary(){
     <div>Marge %<b>${pct(c.margePct)}</b></div>`:''}
     ${(()=>{const f=fisc(draft);return (draft.strategie!=='revente'&&f.loc?`<div>Cash-flow après impôt<b class="${f.loc.cfNet>=0?'pos':'neg'}">${eur(f.loc.cfNet)}</b></div>`:'')+(draft.strategie!=='location'&&f.rev?`<div>Marge après impôts<b class="${f.rev.margeNette>=0?'pos':'neg'}">${eur(f.rev.margeNette)}</b></div>`:'')})()}
     ${(()=>{const o=offreMax(draft);return o.best!=null?`<div>Offre max<b>${eur(o.best)}</b></div>`:''})()}
-    ${(()=>{const n=noteAuto(draft);return n?`<div>Note automatique<b style="color:${scoreColor(n.note)}">🤖 ${sc(n.note)} /10</b></div>`:''})()}`;
+    ${(()=>{const n=noteAuto(draft);return n?`<div>Note automatique<b style="color:${scoreColor(n.note)}">${sc(n.note)} /10</b></div>`:''})()}`;
   // Zones de résultat détaillées dans les onglets
   const box = document.getElementById('tabResult');
   if (box) box.innerHTML = tabResult(c);
@@ -1106,7 +1106,7 @@ async function lireAnnonce(url){
 }
 function openLinkAdder(){
   draft = null;
-  $('#modal').innerHTML = `<div class="modal-head"><h2>🔗 Ajouter une annonce avec un lien</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Ajouter une annonce avec un lien</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
     <div class="modal-body" style="min-height:0">
       <p class="hint" style="margin-top:0">Collez le lien de l'annonce (Leboncoin, MoteurImmo, SeLoger, Bien'ici…). L'outil récupère automatiquement ce qu'il peut.</p>
       <div style="display:flex;gap:8px"><input id="linkIn" type="url" placeholder="https://www.leboncoin.fr/ad/…" autocomplete="off">
@@ -1198,7 +1198,7 @@ function renderSettings(){
     <div class="modal-head"><h2>Paramètres</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
     <div class="modal-body">
       <h4 class="sec">Partage en temps réel</h4>
-      <p class="hint">✅ Activé : toute personne qui ouvre le lien du site voit les mêmes biens et peut les modifier. Les changements apparaissent instantanément chez les autres. Pensez à faire de temps en temps un « Exporter JSON » comme sauvegarde.</p>
+      <p class="hint">Activé : toute personne qui ouvre le lien du site voit les mêmes biens et peut les modifier. Les changements apparaissent instantanément chez les autres. Pensez à faire de temps en temps un « Exporter JSON » comme sauvegarde.</p>
 
       <h4 class="sec">Critères de notation (poids 1 à 5)</h4>
       ${sDraft.criteres.map((c,i)=>`<div class="crit-row"><input value="${esc(c.label)}" oninput="sDraft.criteres[${i}].label=this.value"><input type="number" min="0" max="5" value="${c.poids}" oninput="sDraft.criteres[${i}].poids=Number(this.value)"><button class="x" onclick="sDraft.criteres.splice(${i},1);renderSettings()">✕</button></div>`).join('')}
@@ -1461,7 +1461,7 @@ function syncSettingsHtml(){
     <label class="f">Branche<input id="syBranch" value="${esc(c.branch)}"></label>
     <label class="f">Fichier<input id="syPath" value="${esc(c.path)}"></label>
   </div>
-  <p class="hint">🔒 Le dépôt du site est public : le fichier des biens l'est donc aussi. Pour garder votre liste privée, créez un second dépôt <b>privé</b> (ex : <code>immo-data</code>), donnez-lui accès dans le jeton, et indiquez son nom dans « Dépôt ».</p>
+  <p class="hint">Le dépôt du site est public : le fichier des biens l'est donc aussi. Pour garder votre liste privée, créez un second dépôt <b>privé</b> (ex : <code>immo-data</code>), donnez-lui accès dans le jeton, et indiquez son nom dans « Dépôt ».</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" onclick="testSync()">Enregistrer et synchroniser</button>
 
     <span id="syMsg" class="hint" style="margin:0"></span></div>
@@ -1560,7 +1560,7 @@ async function checkAccesPartage(){
   let enc;
   try { const r = await fetch(ACCES_PATH + '?t=' + Date.now(), { cache:'no-store' }); if (!r.ok) return; enc = await r.json(); } catch(e){ return; }
   draft = null;
-  $('#modal').innerHTML = `<div class="modal-head"><h2>🔒 Accès ImmoTrack</h2></div>
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Accès ImmoTrack</h2></div>
     <div class="modal-body" style="min-height:0"><p>Entrez le mot de passe partagé pour voir et modifier les biens. Il ne sera demandé qu'une fois sur cet appareil.</p>
     <input type="password" id="unlockPass" placeholder="Mot de passe" autocomplete="current-password" onkeydown="if(event.key==='Enter')unlock()">
     <p class="hint" id="unlockMsg" style="margin-top:8px"></p></div>
@@ -1683,7 +1683,7 @@ function negoResult(o){
   };
   const ok = o.nego != null && o.nego >= 0;
   return `<table class="notes-table" style="margin-top:14px"><thead><tr><th>Objectif</th><th class="num">Prix max</th><th class="num">vs prix affiché</th></tr></thead><tbody>${o.lignes.map(row).join('')}</tbody></table>
-  <div class="result-box ${ok?'':'bad'}" style="margin-top:14px">Offre max conseillée : <b>${eur(o.best)}</b>${o.ref?`<br>${ok?`✅ Le prix affiché (${eur(o.ref)}) permet déjà d'atteindre tous vos objectifs.`:`Il faut négocier d'au moins <b>${pct(-o.nego)}</b> (soit ${eur(o.ref-o.best)}) par rapport au prix affiché (${eur(o.ref)}).`}`:''}</div>
+  <div class="result-box ${ok?'':'bad'}" style="margin-top:14px">Offre max conseillée : <b>${eur(o.best)}</b>${o.ref?`<br>${ok?`Le prix affiché (${eur(o.ref)}) permet déjà d'atteindre tous vos objectifs.`:`Il faut négocier d'au moins <b>${pct(-o.nego)}</b> (soit ${eur(o.ref-o.best)}) par rapport au prix affiché (${eur(o.ref)}).`}`:''}</div>
   <p class="hint">Calcul avant impôts, avec le financement, les travaux et les charges renseignés dans la fiche. La valeur retenue est la plus prudente des objectifs.</p>`;
 }
 
@@ -1722,7 +1722,7 @@ function fisc(b){
       const acq = c.prixAchat + Math.max(c.notaire + n(b.fraisAgence), c.prixAchat*0.075) + c.travaux + c.imprevus;
       const pv = n(b.prixRevente) - c.fraisVente - acq;
       impot = Math.max(0,pv)*0.362;
-      note = 'Plus-value taxée à 36,2 % (19 % + 17,2 %) sans abattement avant 6 ans de détention. Travaux déductibles seulement s\'ils sont faits par des entreprises (factures). ⚠️ Des achats-reventes répétés peuvent être requalifiés en activité de marchand de biens.';
+      note = 'Plus-value taxée à 36,2 % (19 % + 17,2 %) sans abattement avant 6 ans de détention. Travaux déductibles seulement s\'ils sont faits par des entreprises (factures). Attention : des achats-reventes répétés peuvent être requalifiés en activité de marchand de biens.';
     } else if (reg === 'sci_is'){
       impot = IS(c.marge); note = 'Marge soumise à l\'IS (15 % puis 25 %). Les dividendes versés aux associés sont taxés en plus (30 %).';
     } else {
@@ -1789,7 +1789,7 @@ async function localiserTous(){
 }
 function geoBlockHtml(d){
   return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
-    <button class="btn sm" onclick="localiser()">📍 Localiser sur la carte</button>
+    <button class="btn sm" onclick="localiser()">Localiser sur la carte</button>
     <span class="hint" id="geoMsg" style="margin:0">${d.lat?`Position : ${esc(d.geoLabel||'')} ${d.geoType==='municipality'?'(centre de la commune — ajoutez la rue pour plus de précision)':''}`:'Pas encore localisé'}</span></div>`;
 }
 
@@ -1806,7 +1806,7 @@ function loadLeaflet(){
 async function renderMap(arr){
   const el = $('#list');
   const sans = arr.filter(b=>!b.lat);
-  el.innerHTML = `${sans.length?`<div class="hint" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${sans.length} bien(s) sans position sur la carte. <button class="btn sm" onclick="localiserTous()">📍 Les localiser automatiquement</button></div>`:''}<div id="map"></div>`;
+  el.innerHTML = `${sans.length?`<div class="hint" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${sans.length} bien(s) sans position sur la carte. <button class="btn sm" onclick="localiserTous()">Les localiser automatiquement</button></div>`:''}<div id="map"></div>`;
   try { await loadLeaflet(); } catch(e){ document.getElementById('map').innerHTML = '<div class="empty">Impossible de charger la carte (connexion internet ?).</div>'; return; }
   if (mapObj){ mapObj.remove(); mapObj = null; }
   const mapEl = document.getElementById('map'); if (!mapEl) return;
@@ -1904,7 +1904,7 @@ function marcheHtml(d){
   const dv = d.dvf;
   return `<h4 class="sec">Prix du marché (ventes réelles)</h4>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-    <button class="btn sm" onclick="marcheDvf()">📊 Comparer aux ventes réelles du quartier (DVF)</button>
+    <button class="btn sm" onclick="marcheDvf()">Comparer aux ventes réelles du quartier (DVF)</button>
     <span class="hint" id="dvfMsg" style="margin:0"></span></div>
   ${dv?`<div class="result-box" style="background:#eef3fb">Ventes de ${esc(dv.type.toLowerCase())} ${esc(dv.scope)} (${dv.annees}, ${dv.n} ventes) : médiane <b>${eur(dv.median)}/m²</b> · la moitié des ventes entre ${eur(dv.q1)} et ${eur(dv.q3)}/m².</div>`:''}
   <div class="form" style="margin-top:10px">${F('prixM2Marche','Prix au m² du marché (saisie manuelle si besoin)','number')}</div>
@@ -2050,8 +2050,8 @@ function noteAuto(b){
 }
 function autoHtml(d){
   const n = noteAuto(d);
-  if (!n) return `<h4 class="sec">🤖 Note automatique</h4><p class="hint">Renseignez le prix et le loyer (ou le prix de revente), le DPE, ou comparez au marché : l'outil calculera une note sur 10.</p>`;
-  return `<h4 class="sec">🤖 Note automatique</h4>
+  if (!n) return `<h4 class="sec">Note automatique</h4><p class="hint">Renseignez le prix et le loyer (ou le prix de revente), le DPE, ou comparez au marché : l'outil calculera une note sur 10.</p>`;
+  return `<h4 class="sec">Note automatique</h4>
   <div class="ia-box"><div class="ia-head"><div class="score" style="position:static;background:${scoreColor(n.note)}"><div>${sc(n.note)}<small>/10</small></div></div>
     <div class="hint" style="margin:0">Calculée à partir des chiffres de la fiche. Plus vous la complétez (loyer, travaux, visite, prix du marché), plus elle est fiable.</div></div>
     <table class="notes-table" style="margin-top:10px"><tbody>${n.parts.map(p=>`<tr><td class="crit-label">${p.label}<small>${esc(p.txt)}</small></td><td class="num" style="width:90px"><b style="color:${scoreColor(p.note)}">${sc(p.note)}</b><small style="color:var(--muted)"> ×${p.poids}</small></td></tr>`).join('')}</tbody></table>
@@ -2080,18 +2080,18 @@ function empreinteIA(b){
 function avisHtml(d){
   const a = avisIA[d.id];
   const li = arr => (arr||[]).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('');
-  if (!a) return `<h4 class="sec">🤖 Avis de Claude</h4><p class="hint">${d._isNew ? "Enregistrez le bien : " : ""}Claude analysera cette annonce et donnera sa note dans les 15 minutes qui suivent l'enregistrement.</p>`;
+  if (!a) return `<h4 class="sec">Avis de Claude</h4><p class="hint">${d._isNew ? "Enregistrez le bien : " : ""}Claude analysera cette annonce et donnera sa note dans les 15 minutes qui suivent l'enregistrement.</p>`;
   const aJour = a.hash === empreinteIA(state.biens.find(b=>b.id===d.id) || d);
-  return `<h4 class="sec">🤖 Avis de Claude</h4>
+  return `<h4 class="sec">Avis de Claude</h4>
   <div class="ia-box">
     <div class="ia-head"><div class="score" style="position:static;background:${scoreColor(a.note)}"><div>${sc(a.note)}<small>/10</small></div></div>
       <div><b>${esc(a.resume||'')}</b><div class="hint" style="margin:4px 0 0">Avis du ${new Date(a.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}${aJour?'':' · la fiche a changé depuis, nouvel avis au prochain passage du robot (≤ 15 min)'}</div></div></div>
     <div class="ia-cols">
-      ${(a.pointsForts||[]).length?`<div><h5>👍 Points forts</h5><ul>${li(a.pointsForts)}</ul></div>`:''}
-      ${(a.risques||[]).length?`<div><h5>⚠️ Risques</h5><ul>${li(a.risques)}</ul></div>`:''}
-      ${(a.aVerifier||[]).length?`<div><h5>🔍 À vérifier</h5><ul>${li(a.aVerifier)}</ul></div>`:''}
+      ${(a.pointsForts||[]).length?`<div><h5>Points forts</h5><ul>${li(a.pointsForts)}</ul></div>`:''}
+      ${(a.risques||[]).length?`<div><h5>Risques</h5><ul>${li(a.risques)}</ul></div>`:''}
+      ${(a.aVerifier||[]).length?`<div><h5>À vérifier</h5><ul>${li(a.aVerifier)}</ul></div>`:''}
     </div>
-    ${a.conseilNego?`<p style="margin:10px 0 0"><b>💬 Conseil de négo :</b> ${esc(a.conseilNego)}</p>`:''}
+    ${a.conseilNego?`<p style="margin:10px 0 0"><b>Conseil de négo :</b> ${esc(a.conseilNego)}</p>`:''}
   </div>`;
 }
 
@@ -2122,9 +2122,9 @@ function openStrategie(){
   draft = null; sStrat = structuredClone(strat());
   sStrat.types = sStrat.types || [];
   const v = k => esc(sStrat[k] ?? '');
-  $('#modal').innerHTML = `<div class="modal-head"><h2>🎯 Notre stratégie</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Notre stratégie</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
     <div class="modal-body">
-      <p class="hint" style="margin-top:0">Partagée entre vous deux. Les critères que vous remplissez sont pris en compte dans la note automatique, et les annonces qui n'y correspondent pas sont marquées « 🎯 Hors stratégie ». Laissez vide ce qui n'est pas encore décidé.</p>
+      <p class="hint" style="margin-top:0">Partagée entre vous deux. Les critères que vous remplissez sont pris en compte dans la note automatique, et les annonces qui n'y correspondent pas sont marquées « Hors stratégie ». Laissez vide ce qui n'est pas encore décidé.</p>
       <h4 class="sec">Notre stratégie en quelques mots</h4>
       <textarea id="stTexte" rows="7" placeholder="Ex : on commence par de la location meublée de petites surfaces à Reims près du centre et des facs, budget max 120 000 € travaux compris, cash-flow positif dès le départ. Ensuite un achat-revente par an dans la Marne…">${v('texte')}</textarea>
       <h4 class="sec">Critères précis (optionnel)</h4>
