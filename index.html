@@ -473,7 +473,6 @@ function renderStats(){
     <div class="stat"><div class="l">Biens suivis</div><div class="v">${actifs.length}</div></div>
     <div class="stat"><div class="l">Visités</div><div class="v">${state.biens.filter(b=>['visite','offre','achete'].includes(b.statut)).length}</div></div>
     <div class="stat"><div class="l">Offres en cours</div><div class="v">${state.biens.filter(b=>b.statut==='offre').length}</div></div>
-    <div class="stat"><div class="l">Note moyenne</div><div class="v">${scores.length? sc(scores.reduce((a,b)=>a+b,0)/scores.length) : '—'}</div></div>
     <div class="stat"><div class="l">Meilleur rendement net</div><div class="v">${rends.length? pct(Math.max(...rends)) : '—'}</div></div>
     <div class="stat"><div class="l">Coup de cœur n°1</div><div class="v" style="font-size:15px;margin-top:6px">${best? esc(best.b.titre||'Sans titre')+' · '+sc(best.s) : '—'}</div></div>`;
 }
