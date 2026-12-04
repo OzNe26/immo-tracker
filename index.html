@@ -241,7 +241,8 @@ const TYPES = ['Appartement','Maison','Immeuble','Local commercial','Terrain','P
 const PRIORITES = ['Indispensable','Conseillé','Optionnel'];
 
 const DEFAULT_SETTINGS = {
-  associes: ['Enzo','Noé'],
+  associes: ['Note'],
+  membres: ['Enzo','Noé'],
   criteres: [
     {id:'emplacement', label:'Emplacement', poids:3},
     {id:'quartier', label:'Quartier / environnement', poids:2},
@@ -289,7 +290,22 @@ function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); schedul
 function normalize(data){
   if (Array.isArray(data)) data = { biens: data };
   const s = Object.assign(structuredClone(DEFAULT_SETTINGS), data.settings || {});
-  return { settings: s, settingsUpdatedAt: data.settingsUpdatedAt || null, deleted: data.deleted || {}, biens: (data.biens || []).map(b => Object.assign(newBien(s), b)) };
+  s.associes = ['Note'];   // une seule note par critère (plus de note par personne)
+  return { settings: s, settingsUpdatedAt: data.settingsUpdatedAt || null, deleted: data.deleted || {}, biens: (data.biens || []).map(b => migrateNotes(Object.assign(newBien(s), b))) };
+}
+// Anciennes notes « Enzo » / « Noé » → une seule note par critère (moyenne arrondie)
+function migrateNotes(b){
+  const n = b.notes || {}, autres = Object.keys(n).filter(k => k !== 'Note');
+  if (!autres.length) return b;
+  const res = Object.assign({}, n.Note || {});
+  const crits = new Set(autres.flatMap(k => Object.keys(n[k] || {})));
+  for (const c of crits){
+    if (res[c]) continue;
+    const v = autres.map(k => n[k]?.[c]).filter(Boolean);
+    if (v.length) res[c] = Math.round(v.reduce((a,x)=>a+x,0) / v.length);
+  }
+  b.notes = { Note: res };
+  return b;
 }
 async function load(){
   const raw = localStorage.getItem(STORE_KEY);
@@ -676,8 +692,8 @@ function renderEditor(){
   else if (editTab==='suivi'){ body = suiviHtml(d); }
   else if (editTab==='notes'){
     const as = state.settings.associes;
-    body = `<p class="hint">Chacun note de 1 à 10. La note globale est la moyenne pondérée (poids réglables dans Paramètres), puis la moyenne entre associés. Cliquez à nouveau sur une note pour l'effacer.</p>
-    <table class="notes-table"><thead><tr><th>Critère</th>${as.map(a=>`<th>${esc(a)} · <span style="color:${scoreColor(scoreAssoc(d,a))}">${sc(scoreAssoc(d,a))}</span></th>`).join('')}</tr></thead><tbody>
+    body = `<p class="hint">Notez chaque critère de 1 à 10. La note globale est la moyenne pondérée (poids réglables dans Paramètres). Cliquez à nouveau sur une note pour l'effacer.</p>
+    <table class="notes-table"><thead><tr><th>Critère</th><th>Note · <span style="color:${scoreColor(score(d))}">${sc(score(d))} /10</span></th></tr></thead><tbody>
     ${state.settings.criteres.map(c=>`<tr><td class="crit-label">${esc(c.label)}<small>poids ${c.poids}</small></td>
       ${as.map(a=>{const v=d.notes?.[a]?.[c.id]; return `<td><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(i=>`<button class="${v===i?'on':''}" style="${v===i?'background:'+scoreColor(i):''}" onclick="setNote(${JSON.stringify(a).replace(/"/g,'&quot;')},'${c.id}',${i})">${i}</button>`).join('')}</div></td>`}).join('')}
     </tr>`).join('')}</tbody></table>`;
@@ -686,7 +702,7 @@ function renderEditor(){
     body = `<div class="form">${T('pointsForts','Points forts',3)}${T('pointsFaibles','Points faibles / risques',3)}</div>
     <h4 class="sec">Journal (visites, échanges avec l'agent, idées…)</h4>
     <div style="display:grid;grid-template-columns:140px 1fr auto;gap:8px;margin-bottom:12px">
-      <select id="jAuteur">${state.settings.associes.map(a=>`<option>${esc(a)}</option>`).join('')}</select>
+      <select id="jAuteur">${(state.settings.membres||['Enzo','Noé']).map(a=>`<option>${esc(a)}</option>`).join('')}</select>
       <input id="jTexte" placeholder="Ajouter une note au journal…" onkeydown="if(event.key==='Enter')addJournal()">
       <button class="btn" onclick="addJournal()">Ajouter</button>
     </div>
@@ -1091,9 +1107,6 @@ function renderSettings(){
     <div class="modal-body">
       <h4 class="sec">Partage en temps réel</h4>
       <p class="hint">✅ Activé : toute personne qui ouvre le lien du site voit les mêmes biens et peut les modifier. Les changements apparaissent instantanément chez les autres. Pensez à faire de temps en temps un « Exporter JSON » comme sauvegarde.</p>
-      <h4 class="sec">Associés (ceux qui notent)</h4>
-      ${sDraft.associes.map((a,i)=>`<div class="crit-row" style="grid-template-columns:1fr 34px"><input value="${esc(a)}" oninput="sDraft.associes[${i}]=this.value"><button class="x" onclick="sDraft.associes.splice(${i},1);renderSettings()">✕</button></div>`).join('')}
-      <button class="btn sm" onclick="sDraft.associes.push('');renderSettings()">+ Ajouter un associé</button>
 
       <h4 class="sec">Critères de notation (poids 1 à 5)</h4>
       ${sDraft.criteres.map((c,i)=>`<div class="crit-row"><input value="${esc(c.label)}" oninput="sDraft.criteres[${i}].label=this.value"><input type="number" min="0" max="5" value="${c.poids}" oninput="sDraft.criteres[${i}].poids=Number(this.value)"><button class="x" onclick="sDraft.criteres.splice(${i},1);renderSettings()">✕</button></div>`).join('')}
@@ -1165,7 +1178,7 @@ function exportJson(){
   toast('Export JSON téléchargé');
 }
 function exportCsv(){
-  const as = state.settings.associes;
+  const as = [];
   const head = ['Titre','Type','Ville','Adresse','Statut','Stratégie','Surface','Pièces','DPE','Prix affiché','Prix négocié','Coût travaux','Coût total','Prix/m²','Loyer','Rendement brut %','Rendement net %','Cash-flow/mois','Prix revente','Marge revente','Marge %','Note globale',...as.map(a=>'Note '+a),'Lien'];
   const rows = state.biens.map(b=>{const c=calc(b); const r=v=>v==null||isNaN(v)?'':Math.round(v*100)/100; return [b.titre,b.type,b.ville,b.adresse,lbl(STATUTS,b.statut),lbl(STRATS,b.strategie),b.surface,b.pieces,b.dpe,b.prixAffiche,b.prixNegocie,r(c.travaux+c.imprevus),r(c.coutTotal),r(c.prixM2),b.loyer,r(c.rendBrut),r(c.rendNet),r(c.cashflow),b.prixRevente,r(c.marge),r(c.margePct),r(score(b)),...as.map(a=>r(scoreAssoc(b,a))),b.lien];});
   const csv = [head,...rows].map(r=>r.map(v=>{v=String(v??'').replace('.',',');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\n');
