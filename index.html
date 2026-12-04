@@ -162,6 +162,7 @@ label.f{position:relative}
 .ac div{padding:9px 12px;cursor:pointer;color:var(--ink);font-weight:600;font-size:14px}
 .ac div small{color:var(--muted);font-weight:400;margin-left:6px}
 .ac div.on,.ac div:hover{background:#eef3ef}
+@media (max-width:640px){ #btnLink{padding:7px 9px;font-size:0} #btnLink::before{content:'🔗';font-size:16px} }
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -189,6 +190,7 @@ label.f{position:relative}
       <button id="btnCsv" role="menuitem">📊 Exporter pour Excel (CSV)</button>
     </div>
   </div>
+  <button class="btn ghost" id="btnLink" onclick="openLinkAdder()" title="Ajouter une annonce en collant son lien">🔗 Ajouter un lien</button>
   <button class="btn primary" id="btnNew">+ Nouveau bien</button>
   <input type="file" id="fileImport" accept=".json,application/json" hidden>
 </header>
@@ -917,23 +919,107 @@ function handleHash(){
   if (!location.hash.startsWith('#add=')) return;
   let d; try { d = JSON.parse(decodeURIComponent(location.hash.slice(5))); } catch(e){ return; }
   history.replaceState(null,'',location.pathname+location.search);
-  const exist = state.biens.find(b=>b.lien && d.lien && b.lien.split('?')[0]===d.lien);
+  importAnnonce(d);
+}
+const lienKey = u => String(u||'').split('#')[0].split('?')[0].replace(/\/$/,'').toLowerCase();
+function importAnnonce(d, note){
+  const exist = d.lien && state.biens.find(b=>b.lien && lienKey(b.lien)===lienKey(d.lien));
   if (exist){ toast('Cette annonce est déjà dans la liste'); openEditor(exist.id); return; }
   openEditor();
   const t = mapType(d.typeLabel); delete d.typeLabel; delete d._src;
   if (Array.isArray(d.photos)) d.photos = dedupePhotos(d.photos);
   if (t) draft.type = t;
-  for (const k of ['lien','titre','prixAffiche','ville','adresse','surface','pieces','dpe','descriptionAnnonce','photos'])
+  for (const k of ['lien','titre','prixAffiche','ville','adresse','surface','pieces','dpe','descriptionAnnonce','photos','insee','lat','lon','geoType','geoLabel'])
     if (d[k] != null && d[k] !== '' && !(typeof d[k]==='number' && isNaN(d[k]))) draft[k] = d[k];
   if (draft.dpe && !'ABCDEFG'.includes(draft.dpe)) draft.dpe = '';
   if (!draft.dpe && draft.descriptionAnnonce){ const m = draft.descriptionAnnonce.match(/(?:DPE|classe [ée]nergie|[ée]tiquette [ée]nergie)\s*[:=-]?\s*([A-G])\b/i); if (m) draft.dpe = m[1].toUpperCase(); }
   const labels={titre:'titre',prixAffiche:'prix',surface:'surface',pieces:'pièces',ville:'ville',dpe:'DPE',photos:'photos'};
   const manque=Object.keys(labels).filter(k=>k==='photos'?!(draft.photos||[]).length:(draft[k]==null||draft[k]===''));
   renderEditor();
+  const nb = (draft.photos||[]).length;
   const fm=document.getElementById('fetchMsg');
-  if (fm) fm.innerHTML = manque.length ? `<span style="color:var(--warn)">À compléter à la main : ${manque.map(k=>labels[k]).join(', ')}</span>` : `<span style="color:var(--good)">Toutes les infos principales ont été récupérées .</span>`;
-  toast(manque.length ? 'Annonce importée — quelques champs à compléter' : 'Annonce importée : vérifiez puis enregistrez');
+  if (fm) fm.innerHTML = (note ? `<span style="color:var(--warn)">${note}</span><br>` : '') + (manque.length ? `<span style="color:var(--warn)">À compléter à la main : ${manque.map(k=>labels[k]).join(', ')}</span>` : `<span style="color:var(--good)">Toutes les infos principales ont été récupérées (${nb} photo${nb>1?'s':''}).</span>`);
+  toast(manque.length ? 'Annonce ajoutée — quelques champs à compléter' : 'Annonce ajoutée : vérifiez puis enregistrez');
 }
+
+/* ---------- Ajouter une annonce à partir d'un simple lien ---------- */
+function parseAnnonceTexte(txt){
+  const d = {}; const t = String(txt||'');
+  const nb = x => Number(String(x).replace(/[\s  .]/g,'').replace(',','.'));
+  const prix = [...t.matchAll(/(\d{1,3}(?:[\s  .]\d{3})+|\d{4,9})\s*(?:€|euros?\b)/gi)].map(m=>nb(m[1])).filter(v=>v>=1000);
+  if (prix.length) d.prixAffiche = prix[0];
+  const sf = t.match(/(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:m²|m2\b|m\s*carr)/i); if (sf) d.surface = nb(sf[1]);
+  const pc = t.match(/(\d{1,2})\s*pi[eè]ces?/i) || t.match(/\b[TF](\d{1,2})\b/); if (pc) d.pieces = +pc[1];
+  const cp = t.match(/\b((?:0[1-9]|[1-8]\d|9[0-8])\d{3})\b(?!\s*(?:€|euros?))/); if (cp) d.cp = cp[1];
+  const dpe = t.match(/(?:DPE|classe [ée]nergie|[ée]tiquette [ée]nergie)\s*[:=-]?\s*([A-G])\b/i); if (dpe) d.dpe = dpe[1].toUpperCase();
+  for (const w of ['appartement','maison','immeuble','terrain','parking','garage','local','bureau']) if (new RegExp('\\b'+w,'i').test(t)){ d.typeLabel = w; break; }
+  return d;
+}
+async function villeDepuisCp(cp, texte){
+  try {
+    const arr = await (await fetch(`https://geo.api.gouv.fr/communes?codePostal=${cp}&fields=nom,code,centre`)).json();
+    if (!arr.length) return null;
+    const norm = x => x.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[-']/g,' ').toLowerCase();
+    const tx = norm(texte||'');
+    return arr.find(c=>tx.includes(norm(c.nom))) || arr[0];
+  } catch(e){ return null; }
+}
+function openLinkAdder(){
+  draft = null;
+  $('#modal').innerHTML = `<div class="modal-head"><h2>🔗 Ajouter une annonce avec un lien</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+    <div class="modal-body" style="min-height:0">
+      <p class="hint" style="margin-top:0">Collez le lien de l'annonce (Leboncoin, MoteurImmo, SeLoger, Bien'ici…). L'outil récupère automatiquement ce qu'il peut.</p>
+      <div style="display:flex;gap:8px"><input id="linkIn" type="url" placeholder="https://www.leboncoin.fr/ad/…" autocomplete="off">
+      <button class="btn primary" id="linkGo" onclick="addFromLink()">Ajouter</button></div>
+      <p class="hint" id="linkMsg" style="margin-top:10px"></p>
+    </div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+  const inp = document.getElementById('linkIn');
+  inp.addEventListener('paste', () => setTimeout(addFromLink, 50));
+  inp.addEventListener('keydown', e => { if (e.key==='Enter') addFromLink(); });
+  setTimeout(()=>inp.focus(), 50);
+}
+let linkBusy = false;
+async function addFromLink(urlArg){
+  if (linkBusy) return;
+  const inp = document.getElementById('linkIn'), msg = document.getElementById('linkMsg');
+  let url = String(urlArg || inp?.value || '').trim();
+  const m = url.match(/https?:\/\/\S+/); if (!m){ if (msg) msg.innerHTML = '<span style="color:var(--bad)">Collez un lien qui commence par https://</span>'; return; }
+  url = m[0];
+  if (/leboncoin\.fr/.test(url)) url = url.split('?')[0];
+  const exist = state.biens.find(b=>b.lien && lienKey(b.lien)===lienKey(url));
+  if (exist){ closeEditor(); toast('Cette annonce est déjà dans la liste'); openEditor(exist.id); return; }
+  linkBusy = true; if (msg) msg.textContent = '⏳ Récupération de l\'annonce…';
+  const d = { lien: url }; let note = '';
+  try {
+    const ctrl = new AbortController(); const to = setTimeout(()=>ctrl.abort(), 15000);
+    const j = await (await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url), { signal: ctrl.signal })).json();
+    clearTimeout(to);
+    const D = j?.data || {};
+    const titre = String(D.title||'').replace(/\s*[-|–]\s*(leboncoin|seloger|bien'?ici|pap|logic-immo|moteurimmo)[^]*$/i,'').trim();
+    if (j.status !== 'success' || (!titre && !D.image)) throw new Error('bloqué');
+    if (titre && !/^(leboncoin|access denied|attention required|just a moment)/i.test(titre)) d.titre = titre;
+    if (D.description) d.descriptionAnnonce = String(D.description).slice(0,1500);
+    if (D.image?.url) d.photos = [D.image.url];
+    const p = parseAnnonceTexte([titre, D.description].join(' \n '));
+    Object.assign(d, { prixAffiche:p.prixAffiche, surface:p.surface, pieces:p.pieces, dpe:p.dpe, typeLabel:p.typeLabel });
+    if (p.cp){
+      const c = await villeDepuisCp(p.cp, [titre, D.description].join(' '));
+      d.adresse = p.cp;
+      if (c){ d.ville = c.nom; d.insee = c.code; if (c.centre){ d.lon = c.centre.coordinates[0]; d.lat = c.centre.coordinates[1]; d.geoType = 'municipality'; d.geoLabel = c.nom+' '+p.cp; } }
+    }
+  } catch(e){
+    note = "Le site de l'annonce bloque la récupération automatique : seul le lien a été enregistré. Pour tout récupérer d'un coup (photos, prix, surface…), ouvrez l'annonce et cliquez sur le favori « + ImmoTrack ».";
+  }
+  linkBusy = false;
+  closeEditor(); importAnnonce(d, note);
+}
+// Coller un lien n'importe où sur la page (hors champ de saisie) l'ajoute directement
+document.addEventListener('paste', e => {
+  if ($('#ov').classList.contains('open') || e.target.closest('input,textarea,select,[contenteditable]')) return;
+  const t = (e.clipboardData||window.clipboardData)?.getData('text') || '';
+  if (/^\s*https?:\/\/\S+\s*$/.test(t)){ e.preventDefault(); openLinkAdder(); document.getElementById('linkIn').value = t.trim(); addFromLink(); }
+});
 
 function saveBien(){
   const isNew = draft._isNew; delete draft._isNew;
