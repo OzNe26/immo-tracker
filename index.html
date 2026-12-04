@@ -169,6 +169,20 @@ label.f{position:relative}
 .ia-cols h5{margin:0 0 4px;font-size:13px}
 .ia-cols ul{margin:0;padding-left:18px;font-size:13px}
 .chip.ia{background:#eef3fb;color:#2b56a5}
+.ph-nav{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.25);opacity:0;transition:opacity .15s;display:grid;place-items:center;padding:0 0 2px}
+.ph-nav.l{left:8px}.ph-nav.r{right:8px}
+.card:hover .ph-nav{opacity:1}
+@media (hover:none){.ph-nav{opacity:.9}}
+.ph-count{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.55);color:#fff;font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 7px}
+.gallery div button.star{right:auto;left:4px;font-size:13px;color:#f2b84b}
+#lightbox{position:fixed;inset:0;background:rgba(10,12,11,.92);z-index:300;display:none;align-items:center;justify-content:center}
+#lightbox.open{display:flex}
+#lightbox img{max-width:92vw;max-height:86vh;object-fit:contain;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.5);user-select:none}
+.lb-x{position:absolute;top:16px;right:18px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:20px;cursor:pointer}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:30px;cursor:pointer;padding:0 0 4px}
+.lb-nav:hover,.lb-x:hover{background:rgba(255,255,255,.3)}
+.lb-nav.l{left:18px}.lb-nav.r{right:18px}
+.lb-count{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;font-weight:600;background:rgba(0,0,0,.4);padding:4px 12px;border-radius:20px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -480,10 +494,11 @@ function renderList(){
 function cardHtml(b){
   const c = calc(b), s = score(b), om = offreMax(b), ck = checkStats(b), ec = ecartMarche(b);
   const showLoc = b.strategie !== 'revente', showRev = b.strategie !== 'location';
-  const img = mainPhoto(b);
+  const phs = photosOf(b), ci = Math.min(cardIdx[b.id]||0, Math.max(0, phs.length-1)), img = phs[ci];
   const photo = img ? `style="background-image:url('${esc(img)}')"` : '';
   return `<article class="card" onclick="openEditor('${b.id}')">
-    <div class="ph" ${photo}>
+    <div class="ph" id="ph-${b.id}" ${photo}>
+      ${phs.length>1?`<button class="ph-nav l" onclick="event.stopPropagation();cardPhoto('${b.id}',-1)" aria-label="Photo précédente">‹</button><button class="ph-nav r" onclick="event.stopPropagation();cardPhoto('${b.id}',1)" aria-label="Photo suivante">›</button><span class="ph-count" id="phc-${b.id}">${ci+1}/${phs.length}</span>`:''}
       <div class="score" style="background:${scoreColor(s)}"><div>${s==null?'–':sc(s)}<small>/10</small></div></div>
       <div class="type">${esc(b.type)}${b.surface? ' · '+esc(b.surface)+' m²':''}${b.pieces? ' · T'+esc(b.pieces):''}</div>
     </div>
@@ -799,12 +814,51 @@ function dedupePhotos(arr){
   return out;
 }
 function mainPhoto(b){ return b.photo || (b.photos||[])[0] || ''; }
+// Toutes les photos d'un bien, la principale en premier
+function photosOf(b){ return dedupePhotos([b.photo, ...(b.photos||[])].filter(Boolean)); }
+const cardIdx = {};
+function cardPhoto(id, dir){
+  const b = state.biens.find(x=>x.id===id); if (!b) return;
+  const phs = photosOf(b); if (phs.length < 2) return;
+  cardIdx[id] = ((cardIdx[id]||0) + dir + phs.length) % phs.length;
+  const el = document.getElementById('ph-'+id); if (el) el.style.backgroundImage = `url("${phs[cardIdx[id]]}")`;
+  const c = document.getElementById('phc-'+id); if (c) c.textContent = `${cardIdx[id]+1}/${phs.length}`;
+  const nx = phs[(cardIdx[id]+1) % phs.length]; if (nx){ const i = new Image(); i.src = nx; }   // précharge la suivante
+}
 function galleryHtml(d){
   const ph = d.photos||[];
   if (!ph.length) return '';
   const main = mainPhoto(d);
-  return `<h4 class="sec">Photos (${ph.length}) · cliquez pour choisir la photo principale</h4><div class="gallery">${ph.map((u,i)=>`<div class="${u===main?'main':''}" style="background-image:url('${esc(u)}')" onclick="draft.photo=draft.photos[${i}];renderEditor()"><button onclick="event.stopPropagation();delPhoto(${i})" title="Retirer">✕</button></div>`).join('')}</div>`;
+  return `<h4 class="sec">Photos (${ph.length}) · cliquez pour agrandir · ★ = photo principale</h4><div class="gallery">${ph.map((u,i)=>`<div class="${u===main?'main':''}" style="background-image:url('${esc(u)}')" onclick="openLightbox(draft.photos, ${i})"><button class="star" onclick="event.stopPropagation();draft.photo=draft.photos[${i}];renderEditor()" title="Choisir comme photo principale">${u===main?'★':'☆'}</button><button onclick="event.stopPropagation();delPhoto(${i})" title="Retirer">✕</button></div>`).join('')}</div>`;
 }
+/* --- Visionneuse plein écran --- */
+let lb = null;
+function openLightbox(list, i){
+  lb = { list: [...list], i };
+  let el = document.getElementById('lightbox');
+  if (!el){ el = document.createElement('div'); el.id = 'lightbox'; document.body.appendChild(el);
+    el.addEventListener('click', e => { if (e.target === el || e.target.classList.contains('lb-x')) closeLightbox(); });
+    let x0 = null; el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, {passive:true});
+    el.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) lbMove(dx < 0 ? 1 : -1); x0 = null; });
+  }
+  el.classList.add('open'); renderLightbox();
+}
+function renderLightbox(){
+  const el = document.getElementById('lightbox'); if (!el || !lb) return;
+  const n = lb.list.length;
+  el.innerHTML = `<button class="lb-x" aria-label="Fermer">✕</button>
+    ${n>1?`<button class="lb-nav l" onclick="lbMove(-1)" aria-label="Précédente">‹</button><button class="lb-nav r" onclick="lbMove(1)" aria-label="Suivante">›</button>`:''}
+    <img src="${esc(lb.list[lb.i])}" alt="Photo ${lb.i+1}">
+    <div class="lb-count">${lb.i+1} / ${n}</div>`;
+}
+function lbMove(d){ if (!lb) return; lb.i = (lb.i + d + lb.list.length) % lb.list.length; renderLightbox(); }
+function closeLightbox(){ const el = document.getElementById('lightbox'); if (el) el.classList.remove('open'); lb = null; }
+document.addEventListener('keydown', e => {
+  if (!lb) return;
+  if (e.key === 'Escape'){ e.stopImmediatePropagation(); e.preventDefault(); closeLightbox(); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); lbMove(1); }
+  else if (e.key === 'ArrowLeft'){ e.preventDefault(); lbMove(-1); }
+}, true);
 function delPhoto(i){ const u=draft.photos[i]; draft.photos.splice(i,1); if (draft.photo===u) draft.photo=''; renderEditor(); }
 
 // Récupération via le service Microlink (gratuit, ~50 requêtes/jour).
