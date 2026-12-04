@@ -964,6 +964,29 @@ async function villeDepuisCp(cp, texte){
     return arr.find(c=>tx.includes(norm(c.nom))) || arr[0];
   } catch(e){ return null; }
 }
+async function lireAnnonce(url){
+  const nettoie = t => String(t||'').replace(/\s*[-|–]\s*(leboncoin|seloger|bien'?ici|pap|logic-?immo|moteurimmo|iad|lesiteimmo|century ?21|orpi|laforêt|guy hoquet)[^]*$/i,'').trim();
+  // 1) Lecteur de pages (Jina Reader) : marche pour la plupart des portails
+  try {
+    const ctrl = new AbortController(); const to = setTimeout(()=>ctrl.abort(), 25000);
+    const j = await (await fetch('https://r.jina.ai/' + url, { headers:{ 'Accept':'application/json', 'X-With-Images-Summary':'true' }, signal: ctrl.signal })).json();
+    clearTimeout(to);
+    const D = j.data || {};
+    const titre = nettoie(D.title);
+    if (D.warning && /captcha/i.test(D.warning) || !titre || /^(www\.)?[a-z0-9-]+\.[a-z]{2,}$/i.test(titre)) throw new Error('bloqué');
+    const junk = /\.svg|logo|illustration|membership|icon|picto|sprite|avatar|badge|financial\.|banner|placeholder/i;
+    const cand = Object.entries(D.images || {}).filter(([k,v]) => /^https?:/.test(v) && !junk.test(v) && !/logo/i.test(k));
+    const debut = titre.toLowerCase().slice(0, 14);
+    const fortes = cand.filter(([k,v]) => /photos?[_-]?\d|\/photos?\//i.test(v) || (debut && k.toLowerCase().includes(debut)));
+    const photos = dedupePhotos((fortes.length ? fortes : cand.filter(([k,v]) => /\.(jpe?g|webp|png)/i.test(v))).map(([k,v]) => v)).slice(0, 40);
+    return { titre, description: String(D.description||'').slice(0,1500), texte: String(D.content||''), photos };
+  } catch(e){}
+  // 2) Secours : Microlink (titre, description, image)
+  const j = await (await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url))).json();
+  const D = j?.data || {}; const titre = nettoie(D.title);
+  if (j.status !== 'success' || !titre) throw new Error('bloqué');
+  return { titre, description: String(D.description||'').slice(0,1500), texte: String(D.description||''), photos: D.image?.url ? [D.image.url] : [] };
+}
 function openLinkAdder(){
   draft = null;
   $('#modal').innerHTML = `<div class="modal-head"><h2>🔗 Ajouter une annonce avec un lien</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
@@ -989,27 +1012,29 @@ async function addFromLink(urlArg){
   if (/leboncoin\.fr/.test(url)) url = url.split('?')[0];
   const exist = state.biens.find(b=>b.lien && lienKey(b.lien)===lienKey(url));
   if (exist){ closeEditor(); toast('Cette annonce est déjà dans la liste'); openEditor(exist.id); return; }
-  linkBusy = true; if (msg) msg.textContent = '⏳ Récupération de l\'annonce…';
+  linkBusy = true; if (msg) msg.textContent = '⏳ Récupération de l\'annonce… (quelques secondes)';
   const d = { lien: url }; let note = '';
-  try {
-    const ctrl = new AbortController(); const to = setTimeout(()=>ctrl.abort(), 15000);
-    const j = await (await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url), { signal: ctrl.signal })).json();
-    clearTimeout(to);
-    const D = j?.data || {};
-    const titre = String(D.title||'').replace(/\s*[-|–]\s*(leboncoin|seloger|bien'?ici|pap|logic-immo|moteurimmo)[^]*$/i,'').trim();
-    if (j.status !== 'success' || (!titre && !D.image)) throw new Error('bloqué');
-    if (titre && !/^(leboncoin|access denied|attention required|just a moment)/i.test(titre)) d.titre = titre;
-    if (D.description) d.descriptionAnnonce = String(D.description).slice(0,1500);
-    if (D.image?.url) d.photos = [D.image.url];
-    const p = parseAnnonceTexte([titre, D.description].join(' \n '));
-    Object.assign(d, { prixAffiche:p.prixAffiche, surface:p.surface, pieces:p.pieces, dpe:p.dpe, typeLabel:p.typeLabel });
-    if (p.cp){
-      const c = await villeDepuisCp(p.cp, [titre, D.description].join(' '));
-      d.adresse = p.cp;
-      if (c){ d.ville = c.nom; d.insee = c.code; if (c.centre){ d.lon = c.centre.coordinates[0]; d.lat = c.centre.coordinates[1]; d.geoType = 'municipality'; d.geoLabel = c.nom+' '+p.cp; } }
+  if (/leboncoin\.fr/i.test(url)){
+    note = "Leboncoin bloque la lecture automatique de ses annonces (vérification anti-robot) : seul le lien a été enregistré. Pour tout récupérer d'un coup, ouvrez l'annonce et cliquez sur le favori « + ImmoTrack ».";
+  } else {
+    try {
+      const L = await lireAnnonce(url);
+      if (L.titre) d.titre = L.titre;
+      if (L.description) d.descriptionAnnonce = L.description;
+      if (L.photos.length) d.photos = L.photos;
+      const pt = parseAnnonceTexte(L.titre), pc = parseAnnonceTexte(L.texte.slice(0, 15000));
+      for (const k of ['prixAffiche','surface','pieces','typeLabel','cp']) d[k] = pt[k] ?? pc[k];
+      const dpe = L.texte.match(/(?:DPE|classe [ée]nergie|consommation [ée]nerg[ée]tique|[ée]tiquette [ée]nergie)[^A-Za-z0-9]{0,30}\b([A-G])\b/i);
+      if (dpe) d.dpe = dpe[1].toUpperCase();
+      if (d.cp){
+        const c = await villeDepuisCp(d.cp, L.titre + ' ' + L.texte.slice(0, 5000));
+        d.adresse = d.cp;
+        if (c){ d.ville = c.nom; d.insee = c.code; if (c.centre){ d.lon = c.centre.coordinates[0]; d.lat = c.centre.coordinates[1]; d.geoType = 'municipality'; d.geoLabel = c.nom+' '+d.cp; } }
+      }
+      delete d.cp;
+    } catch(e){
+      note = "Ce site bloque la lecture automatique : seul le lien a été enregistré. Vous pouvez ouvrir l'annonce et cliquer sur le favori « + ImmoTrack ».";
     }
-  } catch(e){
-    note = "Le site de l'annonce bloque la récupération automatique : seul le lien a été enregistré. Pour tout récupérer d'un coup (photos, prix, surface…), ouvrez l'annonce et cliquez sur le favori « + ImmoTrack ».";
   }
   linkBusy = false;
   closeEditor(); importAnnonce(d, note);
