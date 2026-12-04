@@ -209,7 +209,7 @@ label.f{position:relative}
     <select id="fStrat"></select>
     <select id="sortBy">
       <option value="score">Trier : meilleure note</option>
-      <option value="ia">Trier : note de Claude</option>
+      <option value="ia">Trier : note automatique</option>
       <option value="rendNet">Trier : rendement net</option>
       <option value="cashflow">Trier : cash-flow</option>
       <option value="marge">Trier : marge revente</option>
@@ -436,7 +436,7 @@ function filtered(){
     marge: b => calc(b).marge ?? -1e9,
     prixAsc: b => -(calc(b).prixAchat || 1e12),
     prixM2: b => -(calc(b).prixM2 || 1e12),
-    ia: b => avisIA[b.id]?.note ?? -1,
+    ia: b => avisIA[b.id]?.note ?? noteAuto(b)?.note ?? -1,
     nego: b => offreMax(b).nego ?? -1e9,
     marche: b => { const e = ecartMarche(b); return e==null ? -1e9 : -e; },
     recent: b => new Date(b.createdAt).getTime()
@@ -489,7 +489,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">🤖 Claude ${sc(avisIA[b.id].note)}/10</span>`:''}${ck.bad?`<span class="chip warnc">⚠ ${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">🤖 Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">🤖 Auto ${sc(n.note)}/10</span>`:''})()}${ck.bad?`<span class="chip warnc">⚠ ${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -582,7 +582,7 @@ function renderSummary(){
     <div>Marge %<b>${pct(c.margePct)}</b></div>`:''}
     ${(()=>{const f=fisc(draft);return (draft.strategie!=='revente'&&f.loc?`<div>Cash-flow après impôt<b class="${f.loc.cfNet>=0?'pos':'neg'}">${eur(f.loc.cfNet)}</b></div>`:'')+(draft.strategie!=='location'&&f.rev?`<div>Marge après impôts<b class="${f.rev.margeNette>=0?'pos':'neg'}">${eur(f.rev.margeNette)}</b></div>`:'')})()}
     ${(()=>{const o=offreMax(draft);return o.best!=null?`<div>Offre max<b>${eur(o.best)}</b></div>`:''})()}
-    ${avisIA[draft.id]?`<div>Note de Claude<b style="color:${scoreColor(avisIA[draft.id].note)}">🤖 ${sc(avisIA[draft.id].note)} /10</b></div>`:''}`;
+    ${(()=>{const n=noteAuto(draft);return n?`<div>Note automatique<b style="color:${scoreColor(n.note)}">🤖 ${sc(n.note)} /10</b></div>`:''})()}`;
   // Zones de résultat détaillées dans les onglets
   const box = document.getElementById('tabResult');
   if (box) box.innerHTML = tabResult(c);
@@ -706,7 +706,8 @@ function renderEditor(){
     ${state.settings.criteres.map(c=>`<tr><td class="crit-label">${esc(c.label)}<small>poids ${c.poids}</small></td>
       ${as.map(a=>{const v=d.notes?.[a]?.[c.id]; return `<td><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(i=>`<button class="${v===i?'on':''}" style="${v===i?'background:'+scoreColor(i):''}" onclick="setNote(${JSON.stringify(a).replace(/"/g,'&quot;')},'${c.id}',${i})">${i}</button>`).join('')}</div></td>`}).join('')}
     </tr>`).join('')}</tbody></table>
-    ${avisHtml(d)}`;
+    ${autoHtml(d)}
+    ${avisIA[d.id] ? avisHtml(d) : ''}`;
   }
   else if (editTab==='avis'){
     body = `<div class="form">${T('pointsForts','Points forts',3)}${T('pointsFaibles','Points faibles / risques',3)}</div>
@@ -1942,6 +1943,37 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape'){ box.innerHTML = ''; e.stopPropagation(); }
 }, true);
 document.addEventListener('focusout', e => { if (e.target.dataset?.k === 'ville') setTimeout(()=>{ const b = e.target.parentElement?.querySelector('.ac'); if (b) b.innerHTML=''; }, 150); });
+
+/* ---------- Note automatique /10 (gratuite, calculée dans l'outil) ---------- */
+const clamp10 = v => Math.max(0, Math.min(10, v));
+function noteAuto(b){
+  const c = calc(b), parts = [];
+  const add = (label, note, poids, txt) => parts.push({ label, note: Math.round(clamp10(note)*10)/10, poids, txt });
+  const ec = ecartMarche(b);
+  if (ec != null) add('Prix vs marché', 7 - ec*0.2, 3, `${ec>=0?'+':''}${pct(ec)} par rapport au prix du quartier`);
+  if (b.strategie !== 'revente' && c.rendNet != null){
+    add('Rendement net', c.rendNet*1.25, 3, `${pct(c.rendNet)} (8 % et plus = excellent)`);
+    if (c.cashflow != null) add('Cash-flow', 6 + c.cashflow/37.5, 1, `${eur(c.cashflow)} / mois`);
+  }
+  if (b.strategie !== 'location' && c.margePct != null) add('Marge revente', c.margePct*0.4, 3, `${pct(c.margePct)} du coût total (25 % = excellent)`);
+  const dpeN = { A:10, B:9.5, C:9, D:7.5, E:5, F:3, G:1.5 }[b.dpe];
+  if (dpeN != null) add('DPE', dpeN, b.strategie === 'revente' ? 1 : 2, b.dpe >= 'F' && b.strategie !== 'revente' ? `Classe ${b.dpe} : rénovation énergétique obligatoire pour louer` : `Classe ${b.dpe}`);
+  if ((b.travaux||[]).length && c.prixAchat){ const r = (c.travaux + c.imprevus)/c.prixAchat*100; add('Poids des travaux', 9 - r/6, 1, `${pct(r)} du prix d'achat`); }
+  const ck = checkStats(b);
+  if (ck.ok + ck.warn + ck.bad) add('Visite', 10 - ck.bad*2.5 - ck.warn, 2, `${ck.bad} problème(s), ${ck.warn} point(s) à surveiller`);
+  if (!parts.length) return null;
+  const w = parts.reduce((s,p)=>s+p.poids,0);
+  return { note: Math.round(parts.reduce((s,p)=>s+p.note*p.poids,0)/w*10)/10, parts };
+}
+function autoHtml(d){
+  const n = noteAuto(d);
+  if (!n) return `<h4 class="sec">🤖 Note automatique</h4><p class="hint">Renseignez le prix et le loyer (ou le prix de revente), le DPE, ou comparez au marché : l'outil calculera une note sur 10.</p>`;
+  return `<h4 class="sec">🤖 Note automatique</h4>
+  <div class="ia-box"><div class="ia-head"><div class="score" style="position:static;background:${scoreColor(n.note)}"><div>${sc(n.note)}<small>/10</small></div></div>
+    <div class="hint" style="margin:0">Calculée à partir des chiffres de la fiche. Plus vous la complétez (loyer, travaux, visite, prix du marché), plus elle est fiable.</div></div>
+    <table class="notes-table" style="margin-top:10px"><tbody>${n.parts.map(p=>`<tr><td class="crit-label">${p.label}<small>${esc(p.txt)}</small></td><td class="num" style="width:90px"><b style="color:${scoreColor(p.note)}">${sc(p.note)}</b><small style="color:var(--muted)"> ×${p.poids}</small></td></tr>`).join('')}</tbody></table>
+  </div>`;
+}
 
 /* ---------- Avis de Claude (rédigés par le robot GitHub) ---------- */
 let avisIA = {};

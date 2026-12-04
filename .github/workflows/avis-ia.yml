@@ -1,9 +1,11 @@
 name: Avis de Claude sur les annonces
 
+# Désactivé par défaut (l'API Claude est payante). Pour l'activer : ajoutez le secret ANTHROPIC_API_KEY
+# puis remettez le bloc « schedule » ci-dessous.
 on:
-  schedule:
-    - cron: '*/15 * * * *'   # toutes les 15 minutes
-  workflow_dispatch:          # bouton « Run workflow » pour lancer à la main
+  # schedule:
+  #   - cron: '*/15 * * * *'
+  workflow_dispatch:
 
 concurrency:
   group: avis-ia

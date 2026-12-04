@@ -27,9 +27,13 @@ Les biens sont stockés dans une base de données Firebase (Realtime Database, p
 - Faites de temps en temps un **Exporter JSON** comme sauvegarde.
 - Console : https://console.firebase.google.com/project/immotrack-c3272/database
 
-## 🤖 Avis de Claude (robot GitHub)
+## 🤖 Note automatique (gratuite)
 
-Toutes les 15 minutes, un robot GitHub (`.github/workflows/avis-ia.yml`, qui lance `scripts/avis-ia.mjs`) repère les annonces nouvelles ou modifiées. Il les fait analyser par Claude, qui donne une **note sur 10**, un résumé, les points forts, les risques, ce qu'il faut vérifier et un conseil de négociation. L'avis s'affiche sur la fiche (onglet Notes /10) et sur la carte du bien.
+Chaque bien reçoit une note sur 10, calculée dans l'outil à partir de plusieurs critères : prix par rapport au marché, rendement net, cash-flow, marge de revente, DPE, poids des travaux et problèmes relevés à la visite. Le détail s'affiche dans l'onglet Notes /10.
+
+## 🤖 Avis de Claude (robot GitHub, optionnel et payant)
+
+Désactivé par défaut. Une fois activé, toutes les 15 minutes, un robot GitHub (`.github/workflows/avis-ia.yml`, qui lance `scripts/avis-ia.mjs`) repère les annonces nouvelles ou modifiées. Il les fait analyser par Claude, qui donne une **note sur 10**, un résumé, les points forts, les risques, ce qu'il faut vérifier et un conseil de négociation. L'avis s'affiche sur la fiche (onglet Notes /10) et sur la carte du bien.
 
 Mise en place (une fois) :
 1. Créez une clé API sur https://console.anthropic.com/settings/keys et ajoutez un peu de crédit (Billing).
