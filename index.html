@@ -163,6 +163,12 @@ label.f{position:relative}
 .ac div small{color:var(--muted);font-weight:400;margin-left:6px}
 .ac div.on,.ac div:hover{background:#eef3ef}
 @media (max-width:640px){ #btnLink{padding:7px 9px;font-size:0} #btnLink::before{content:'🔗';font-size:16px} }
+.ia-box{border:1px solid var(--line);border-radius:12px;padding:14px;background:#f7f9fc}
+.ia-head{display:flex;gap:14px;align-items:center}
+.ia-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px}
+.ia-cols h5{margin:0 0 4px;font-size:13px}
+.ia-cols ul{margin:0;padding-left:18px;font-size:13px}
+.chip.ia{background:#eef3fb;color:#2b56a5}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -203,6 +209,7 @@ label.f{position:relative}
     <select id="fStrat"></select>
     <select id="sortBy">
       <option value="score">Trier : meilleure note</option>
+      <option value="ia">Trier : note de Claude</option>
       <option value="rendNet">Trier : rendement net</option>
       <option value="cashflow">Trier : cash-flow</option>
       <option value="marge">Trier : marge revente</option>
@@ -429,6 +436,7 @@ function filtered(){
     marge: b => calc(b).marge ?? -1e9,
     prixAsc: b => -(calc(b).prixAchat || 1e12),
     prixM2: b => -(calc(b).prixM2 || 1e12),
+    ia: b => avisIA[b.id]?.note ?? -1,
     nego: b => offreMax(b).nego ?? -1e9,
     marche: b => { const e = ecartMarche(b); return e==null ? -1e9 : -e; },
     recent: b => new Date(b.createdAt).getTime()
@@ -481,7 +489,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${ck.bad?`<span class="chip warnc">⚠ ${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">🤖 Claude ${sc(avisIA[b.id].note)}/10</span>`:''}${ck.bad?`<span class="chip warnc">⚠ ${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -573,7 +581,8 @@ function renderSummary(){
     ${draft.strategie!=='location'?`<div>Marge revente<b class="${c.marge==null?'':c.marge>=0?'pos':'neg'}">${eur(c.marge)}</b></div>
     <div>Marge %<b>${pct(c.margePct)}</b></div>`:''}
     ${(()=>{const f=fisc(draft);return (draft.strategie!=='revente'&&f.loc?`<div>Cash-flow après impôt<b class="${f.loc.cfNet>=0?'pos':'neg'}">${eur(f.loc.cfNet)}</b></div>`:'')+(draft.strategie!=='location'&&f.rev?`<div>Marge après impôts<b class="${f.rev.margeNette>=0?'pos':'neg'}">${eur(f.rev.margeNette)}</b></div>`:'')})()}
-    ${(()=>{const o=offreMax(draft);return o.best!=null?`<div>Offre max<b>${eur(o.best)}</b></div>`:''})()}`;
+    ${(()=>{const o=offreMax(draft);return o.best!=null?`<div>Offre max<b>${eur(o.best)}</b></div>`:''})()}
+    ${avisIA[draft.id]?`<div>Note de Claude<b style="color:${scoreColor(avisIA[draft.id].note)}">🤖 ${sc(avisIA[draft.id].note)} /10</b></div>`:''}`;
   // Zones de résultat détaillées dans les onglets
   const box = document.getElementById('tabResult');
   if (box) box.innerHTML = tabResult(c);
@@ -696,7 +705,8 @@ function renderEditor(){
     <table class="notes-table"><thead><tr><th>Critère</th><th>Note · <span style="color:${scoreColor(score(d))}">${sc(score(d))} /10</span></th></tr></thead><tbody>
     ${state.settings.criteres.map(c=>`<tr><td class="crit-label">${esc(c.label)}<small>poids ${c.poids}</small></td>
       ${as.map(a=>{const v=d.notes?.[a]?.[c.id]; return `<td><div class="rate">${[1,2,3,4,5,6,7,8,9,10].map(i=>`<button class="${v===i?'on':''}" style="${v===i?'background:'+scoreColor(i):''}" onclick="setNote(${JSON.stringify(a).replace(/"/g,'&quot;')},'${c.id}',${i})">${i}</button>`).join('')}</div></td>`}).join('')}
-    </tr>`).join('')}</tbody></table>`;
+    </tr>`).join('')}</tbody></table>
+    ${avisHtml(d)}`;
   }
   else if (editTab==='avis'){
     body = `<div class="form">${T('pointsForts','Points forts',3)}${T('pointsFaibles','Points faibles / risques',3)}</div>
@@ -1933,6 +1943,43 @@ document.addEventListener('keydown', e => {
 }, true);
 document.addEventListener('focusout', e => { if (e.target.dataset?.k === 'ville') setTimeout(()=>{ const b = e.target.parentElement?.querySelector('.ac'); if (b) b.innerHTML=''; }, 150); });
 
+/* ---------- Avis de Claude (rédigés par le robot GitHub) ---------- */
+let avisIA = {};
+const AI_URL = 'https://immotrack-c3272-default-rtdb.europe-west1.firebasedatabase.app/immotrack/ai.json';
+async function loadAvis(){
+  try {
+    const v = (await (await fetch(AI_URL + '?t=' + Date.now(), { cache:'no-store' })).json()) || {};
+    if (JSON.stringify(v) === JSON.stringify(avisIA)) return;
+    avisIA = v; renderList();
+    if (draft && editTab === 'notes' && !draft._isNew) renderEditor();
+  } catch(e){}
+}
+// Même empreinte que le robot (scripts/avis-ia.mjs) : sert à savoir si l'avis est à jour
+function empreinteIA(b){
+  const s = JSON.stringify([b.titre, b.type, b.ville, b.prixAffiche, b.prixNegocie, b.surface, b.pieces, b.dpe, b.strategie,
+    (b.travaux || []).map(t => [t.poste, t.cout]), b.loyer, b.prixRevente, b.descriptionAnnonce, b.dvf?.median, b.prixM2Marche,
+    Object.entries(b.checklist || {}).filter(([, v]) => v?.s).map(([k, v]) => [k, v.s, v.c])]);
+  let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return String(h);
+}
+function avisHtml(d){
+  const a = avisIA[d.id];
+  const li = arr => (arr||[]).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('');
+  if (!a) return `<h4 class="sec">🤖 Avis de Claude</h4><p class="hint">${d._isNew ? "Enregistrez le bien : " : ""}Claude analysera cette annonce et donnera sa note dans les 15 minutes qui suivent l'enregistrement.</p>`;
+  const aJour = a.hash === empreinteIA(state.biens.find(b=>b.id===d.id) || d);
+  return `<h4 class="sec">🤖 Avis de Claude</h4>
+  <div class="ia-box">
+    <div class="ia-head"><div class="score" style="position:static;background:${scoreColor(a.note)}"><div>${sc(a.note)}<small>/10</small></div></div>
+      <div><b>${esc(a.resume||'')}</b><div class="hint" style="margin:4px 0 0">Avis du ${new Date(a.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}${aJour?'':' · la fiche a changé depuis, nouvel avis au prochain passage du robot (≤ 15 min)'}</div></div></div>
+    <div class="ia-cols">
+      ${(a.pointsForts||[]).length?`<div><h5>👍 Points forts</h5><ul>${li(a.pointsForts)}</ul></div>`:''}
+      ${(a.risques||[]).length?`<div><h5>⚠️ Risques</h5><ul>${li(a.risques)}</ul></div>`:''}
+      ${(a.aVerifier||[]).length?`<div><h5>🔍 À vérifier</h5><ul>${li(a.aVerifier)}</ul></div>`:''}
+    </div>
+    ${a.conseilNego?`<p style="margin:10px 0 0"><b>💬 Conseil de négo :</b> ${esc(a.conseilNego)}</p>`:''}
+  </div>`;
+}
+
 /* ---------- init ---------- */
 function renderFilters(){
   $('#fStatut').innerHTML = `<option value="">Tous les statuts</option><option value="actifs">En cours (hors acheté/abandonné)</option>${STATUTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}`;
@@ -1961,7 +2008,8 @@ document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => {
 $('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEditor(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
 
-load().then(()=>{ renderAll(); renderSyncStatus(); handleHash(); syncNow(); startRealtime(); });
+load().then(()=>{ renderAll(); renderSyncStatus(); handleHash(); syncNow(); startRealtime(); loadAvis(); });
+setInterval(()=>{ if (document.visibilityState==='visible') loadAvis(); }, 60000);
 // Filet de sécurité si le direct est coupé
 setInterval(()=>{ if (document.visibilityState==='visible' && !syncState.busy) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible') syncNow(); });

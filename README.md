@@ -27,6 +27,17 @@ Les biens sont stockés dans une base de données Firebase (Realtime Database, p
 - Faites de temps en temps un **Exporter JSON** comme sauvegarde.
 - Console : https://console.firebase.google.com/project/immotrack-c3272/database
 
+## 🤖 Avis de Claude (robot GitHub)
+
+Toutes les 15 minutes, un robot GitHub (`.github/workflows/avis-ia.yml`, qui lance `scripts/avis-ia.mjs`) repère les annonces nouvelles ou modifiées. Il les fait analyser par Claude, qui donne une **note sur 10**, un résumé, les points forts, les risques, ce qu'il faut vérifier et un conseil de négociation. L'avis s'affiche sur la fiche (onglet Notes /10) et sur la carte du bien.
+
+Mise en place (une fois) :
+1. Créez une clé API sur https://console.anthropic.com/settings/keys et ajoutez un peu de crédit (Billing).
+2. Dans le dépôt GitHub : **Settings → Secrets and variables → Actions → New repository secret**, avec le nom `ANTHROPIC_API_KEY` et la clé en valeur.
+3. Pour tester tout de suite : **Actions → Avis de Claude sur les annonces → Run workflow**.
+
+Le coût est d'environ 1 centime par avis, avec le modèle Claude Haiku. Pour changer de modèle, ajoutez une variable d'environnement `CLAUDE_MODEL` dans le workflow.
+
 ## Mettre en ligne sur GitHub Pages
 
 1. Créez un dépôt sur GitHub (par exemple `immo-tracker`), en privé ou en public.
