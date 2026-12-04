@@ -977,11 +977,14 @@ async function lireAnnonce(url){
     // Les photos de l'annonce arrivent en premier dans la page ; on s'arrête au premier logo / photo d'agent
     // (après, ce sont des annonces similaires ou des images du site).
     const stop = /\.svg|logo|illustration|membership|icon|picto|sprite|avatar|badge|financial\.|banner|placeholder|profile|agent|agence|negociateur|user/i;
+    const ids = new URL(url).pathname.split(/[\/\-_.]/).filter(t => t.length >= 6 && /\d/.test(t));
     const out = [];
     for (const [k,v] of Object.entries(D.images || {})){
       if (!/^https?:/.test(v)) continue;
       if (stop.test(v) || /logo/i.test(k)){ if (out.length) break; else continue; }
-      if (!/\.(jpe?g|webp|png|avif)(\?|$|_)|\/photos?[\/_-]|photos?_\d/i.test(v)) continue;
+      const ext = /\.(jpe?g|webp|png|avif)(\?|$|_)|\/photos?[\/_-]|photos?_\d/i.test(v);
+      const idOk = ids.some(id => v.includes(id)) && !/\/(vente|achat|location|annonce)s?\//i.test(v);
+      if (!ext && !idOk) continue;
       out.push(v);
     }
     const photos = dedupePhotos(out).slice(0, 40);
