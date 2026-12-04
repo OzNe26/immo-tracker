@@ -974,11 +974,17 @@ async function lireAnnonce(url){
     const D = j.data || {};
     const titre = nettoie(D.title);
     if (D.warning && /captcha/i.test(D.warning) || !titre || /^(www\.)?[a-z0-9-]+\.[a-z]{2,}$/i.test(titre)) throw new Error('bloqué');
-    const junk = /\.svg|logo|illustration|membership|icon|picto|sprite|avatar|badge|financial\.|banner|placeholder/i;
-    const cand = Object.entries(D.images || {}).filter(([k,v]) => /^https?:/.test(v) && !junk.test(v) && !/logo/i.test(k));
-    const debut = titre.toLowerCase().slice(0, 14);
-    const fortes = cand.filter(([k,v]) => /photos?[_-]?\d|\/photos?\//i.test(v) || (debut && k.toLowerCase().includes(debut)));
-    const photos = dedupePhotos((fortes.length ? fortes : cand.filter(([k,v]) => /\.(jpe?g|webp|png)/i.test(v))).map(([k,v]) => v)).slice(0, 40);
+    // Les photos de l'annonce arrivent en premier dans la page ; on s'arrête au premier logo / photo d'agent
+    // (après, ce sont des annonces similaires ou des images du site).
+    const stop = /\.svg|logo|illustration|membership|icon|picto|sprite|avatar|badge|financial\.|banner|placeholder|profile|agent|agence|negociateur|user/i;
+    const out = [];
+    for (const [k,v] of Object.entries(D.images || {})){
+      if (!/^https?:/.test(v)) continue;
+      if (stop.test(v) || /logo/i.test(k)){ if (out.length) break; else continue; }
+      if (!/\.(jpe?g|webp|png|avif)(\?|$|_)|\/photos?[\/_-]|photos?_\d/i.test(v)) continue;
+      out.push(v);
+    }
+    const photos = dedupePhotos(out).slice(0, 40);
     return { titre, description: String(D.description||'').slice(0,1500), texte: String(D.content||''), photos };
   } catch(e){}
   // 2) Secours : Microlink (titre, description, image)
