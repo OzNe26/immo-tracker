@@ -183,6 +183,10 @@ label.f{position:relative}
 .lb-nav:hover,.lb-x:hover{background:rgba(255,255,255,.3)}
 .lb-nav.l{left:18px}.lb-nav.r{right:18px}
 .lb-count{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;font-weight:600;background:rgba(0,0,0,.4);padding:4px 12px;border-radius:20px}
+@media (max-width:640px){ #btnStrat{padding:7px 9px;font-size:0} #btnStrat::before{content:'🎯';font-size:16px} }
+.strat-types{display:flex;flex-wrap:wrap;gap:8px}
+.strat-types label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13.5px}
+.strat-types input{width:auto}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -210,6 +214,7 @@ label.f{position:relative}
       <button id="btnCsv" role="menuitem">📊 Exporter pour Excel (CSV)</button>
     </div>
   </div>
+  <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">🎯 Stratégie</button>
   <button class="btn ghost" id="btnLink" onclick="openLinkAdder()" title="Ajouter une annonce en collant son lien">🔗 Ajouter un lien</button>
   <button class="btn primary" id="btnNew">+ Nouveau bien</button>
   <input type="file" id="fileImport" accept=".json,application/json" hidden>
@@ -504,7 +509,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">🤖 Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">🤖 Auto ${sc(n.note)}/10</span>`:''})()}${ck.bad?`<span class="chip warnc">⚠ ${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">🤖 Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">🤖 Auto ${sc(n.note)}/10</span>`:''})()}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">🎯 Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">⚠ ${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -2035,6 +2040,8 @@ function noteAuto(b){
   const dpeN = { A:10, B:9.5, C:9, D:7.5, E:5, F:3, G:1.5 }[b.dpe];
   if (dpeN != null) add('DPE', dpeN, b.strategie === 'revente' ? 1 : 2, b.dpe >= 'F' && b.strategie !== 'revente' ? `Classe ${b.dpe} : rénovation énergétique obligatoire pour louer` : `Classe ${b.dpe}`);
   if ((b.travaux||[]).length && c.prixAchat){ const r = (c.travaux + c.imprevus)/c.prixAchat*100; add('Poids des travaux', 9 - r/6, 1, `${pct(r)} du prix d'achat`); }
+  const hs = horsStrategie(b);
+  if (hs) add('Respect de la stratégie', 10 - hs.ecarts.length*3, 2, hs.ecarts.length ? hs.ecarts.join(' · ') : 'Correspond à tous vos critères');
   const ck = checkStats(b);
   if (ck.ok + ck.warn + ck.bad) add('Visite', 10 - ck.bad*2.5 - ck.warn, 2, `${ck.bad} problème(s), ${ck.warn} point(s) à surveiller`);
   if (!parts.length) return null;
@@ -2086,6 +2093,76 @@ function avisHtml(d){
     </div>
     ${a.conseilNego?`<p style="margin:10px 0 0"><b>💬 Conseil de négo :</b> ${esc(a.conseilNego)}</p>`:''}
   </div>`;
+}
+
+/* ---------- Stratégie d'investissement (partagée entre vous deux) ---------- */
+const TYPES_STRAT = ['Appartement','Maison','Immeuble','Local commercial','Terrain','Parking / garage'];
+function strat(){ return state.settings.strategie || {}; }
+// Renvoie null si aucun critère n'est défini, sinon la liste des écarts du bien par rapport aux critères
+function horsStrategie(b){
+  const S = strat(), c = calc(b), ec = [];
+  const actifs = S.budgetMax || (S.villes||'').trim() || (S.types||[]).length || S.dpeMax || S.travauxMax || S.surfaceMin || S.strategie;
+  if (!actifs) return null;
+  if (S.budgetMax && c.coutTotal > S.budgetMax) ec.push(`coût total ${eur(c.coutTotal)} > budget ${eur(S.budgetMax)}`);
+  const villes = (S.villes||'').split(/[,;\n]/).map(v=>v.trim().toLowerCase()).filter(Boolean);
+  const norm = x => String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  if (villes.length && (b.ville || b.adresse)){
+    const lieu = norm(b.ville + ' ' + b.adresse);
+    if (!villes.some(v => lieu.includes(norm(v)))) ec.push(`secteur hors cible (${b.ville||b.adresse})`);
+  }
+  if ((S.types||[]).length && b.type && !S.types.includes(b.type)) ec.push(`type « ${b.type} » non ciblé`);
+  if (S.dpeMax && b.dpe && b.dpe > S.dpeMax) ec.push(`DPE ${b.dpe} (max accepté : ${S.dpeMax})`);
+  if (S.travauxMax && (c.travaux + c.imprevus) > S.travauxMax) ec.push(`travaux ${eur(c.travaux + c.imprevus)} > max ${eur(S.travauxMax)}`);
+  if (S.surfaceMin && b.surface && b.surface < S.surfaceMin) ec.push(`surface ${b.surface} m² < ${S.surfaceMin} m²`);
+  if (S.strategie && S.strategie !== 'mixte' && b.strategie !== 'mixte' && b.strategie !== S.strategie) ec.push(`stratégie « ${lbl(STRATS,b.strategie)} » (vous visez ${lbl(STRATS,S.strategie).toLowerCase()})`);
+  return { ecarts: ec };
+}
+let sStrat = null;
+function openStrategie(){
+  draft = null; sStrat = structuredClone(strat());
+  sStrat.types = sStrat.types || [];
+  const v = k => esc(sStrat[k] ?? '');
+  $('#modal').innerHTML = `<div class="modal-head"><h2>🎯 Notre stratégie</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+    <div class="modal-body">
+      <p class="hint" style="margin-top:0">Partagée entre vous deux. Les critères que vous remplissez sont pris en compte dans la note automatique, et les annonces qui n'y correspondent pas sont marquées « 🎯 Hors stratégie ». Laissez vide ce qui n'est pas encore décidé.</p>
+      <h4 class="sec">Notre stratégie en quelques mots</h4>
+      <textarea id="stTexte" rows="7" placeholder="Ex : on commence par de la location meublée de petites surfaces à Reims près du centre et des facs, budget max 120 000 € travaux compris, cash-flow positif dès le départ. Ensuite un achat-revente par an dans la Marne…">${v('texte')}</textarea>
+      <h4 class="sec">Critères précis (optionnel)</h4>
+      <div class="form">
+        <label class="f">Stratégie principale<select id="stStrat"><option value="">— pas encore décidée —</option>${STRATS.map(([k,t])=>`<option value="${k}" ${sStrat.strategie===k?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label class="f">Budget max, coût total (€)<input id="stBudget" type="number" step="any" value="${v('budgetMax')}" placeholder="ex : 120000"></label>
+        <label class="f">Travaux max (€)<input id="stTravaux" type="number" step="any" value="${v('travauxMax')}"></label>
+        <label class="f">Surface minimum (m²)<input id="stSurface" type="number" step="any" value="${v('surfaceMin')}"></label>
+        <label class="f">DPE le moins bon accepté<select id="stDpe"><option value="">— indifférent —</option>${'ABCDEFG'.split('').map(l=>`<option ${sStrat.dpeMax===l?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label class="f full">Villes ou secteurs ciblés (séparés par des virgules)<input id="stVilles" value="${v('villes')}" placeholder="ex : Reims, Fismes, 51100, Épernay"></label>
+      </div>
+      <h4 class="sec">Types de biens ciblés</h4>
+      <div class="strat-types">${TYPES_STRAT.map(t=>`<label><input type="checkbox" value="${esc(t)}" ${sStrat.types.includes(t)?'checked':''}> ${esc(t)}</label>`).join('')}</div>
+      <h4 class="sec">Objectifs financiers (utilisés pour l'offre max)</h4>
+      <div class="form">
+        <label class="f">Rendement net visé (%)<input id="stRend" type="number" step="any" value="${esc(state.settings.objRendNet)}"></label>
+        <label class="f">Cash-flow mensuel visé (€)<input id="stCf" type="number" step="any" value="${esc(state.settings.objCashflow)}"></label>
+        <label class="f">Marge minimum revente (€)<input id="stMarge" type="number" step="any" value="${esc(state.settings.objMarge)}"></label>
+      </div>
+      ${sStrat.majLe?`<p class="hint">Dernière mise à jour : ${new Date(sStrat.majLe).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</p>`:''}
+    </div>
+    <div class="modal-foot"><div class="spacer"></div><button class="btn" onclick="closeEditor()">Annuler</button><button class="btn primary" onclick="saveStrategie()">Enregistrer</button></div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+}
+function saveStrategie(){
+  const g = id => document.getElementById(id).value.trim();
+  const num = id => g(id) === '' ? null : Number(g(id));
+  const S = {
+    texte: g('stTexte'), strategie: g('stStrat') || null, budgetMax: num('stBudget'), travauxMax: num('stTravaux'), surfaceMin: num('stSurface'),
+    dpeMax: g('stDpe') || null, villes: g('stVilles'),
+    types: [...document.querySelectorAll('.strat-types input:checked')].map(i=>i.value), majLe: new Date().toISOString()
+  };
+  state.settings.strategie = S;
+  if (num('stRend') != null) state.settings.objRendNet = num('stRend');
+  if (num('stCf') != null) state.settings.objCashflow = num('stCf');
+  if (num('stMarge') != null) state.settings.objMarge = num('stMarge');
+  state.settingsUpdatedAt = new Date().toISOString();
+  save(); closeEditor(); renderAll(); toast('Stratégie enregistrée');
 }
 
 /* ---------- init ---------- */
