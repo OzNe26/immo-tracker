@@ -60,7 +60,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);bor
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{font-size:11.5px;padding:2px 8px;border-radius:20px;background:#eef0ec;font-weight:600;white-space:nowrap}
 .chip.s-repere{background:#eef0ec}.chip.s-contact{background:#e6eefb;color:#2b56a5}.chip.s-visite{background:#fff4d6;color:#8a6200}
-.chip.s-offre{background:var(--warn-soft);color:var(--warn)}.chip.s-achete{background:var(--accent-soft);color:var(--accent)}.chip.s-abandonne{background:#f6e3e3;color:var(--bad);text-decoration:line-through}
+.chip.s-offre{background:var(--warn-soft);color:var(--warn)}.chip.s-achete{background:var(--accent-soft);color:var(--accent)}.chip.s-abandonne{background:#f6e3e3;color:var(--bad);text-decoration:line-through}.chip.s-vendu{background:#e9e9e9;color:#555}
+.card.vendu{opacity:.55;filter:grayscale(.85)}.card.vendu:hover{opacity:.85}
 .chip.strat{background:#f0ecf7;color:#5b3f91}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13px;margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
 .kpis div span{color:var(--muted);display:block;font-size:11.5px}
@@ -212,6 +213,8 @@ label.f{position:relative}
       <button id="btnImport" role="menuitem">Importer</button>
       <button id="btnExport" role="menuitem">Exporter (JSON)</button>
       <button id="btnCsv" role="menuitem">Exporter pour Excel (CSV)</button>
+      <hr>
+      <button role="menuitem" onclick="verifierAnnonces()">Vérifier si les annonces sont en ligne</button>
     </div>
   </div>
   <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">Stratégie</button>
@@ -260,7 +263,7 @@ const STORE_KEY = 'immotrack-v1';
 
 const STATUTS = [
   ['repere','Repéré'],['contact','Contacté'],['visite','Visité'],
-  ['offre','Offre faite'],['achete','Acheté'],['abandonne','Abandonné']
+  ['offre','Offre faite'],['achete','Acheté'],['abandonne','Abandonné'],['vendu','Vendu / retiré']
 ];
 const STRATS = [['location','Location'],['revente','Achat-revente'],['mixte','Les deux']];
 const TYPES = ['Appartement','Maison','Immeuble','Local commercial','Terrain','Parking / garage'];
@@ -444,7 +447,7 @@ function nbNotes(b){
 function filtered(){
   const q = ui.q.trim().toLowerCase();
   let arr = state.biens.filter(b =>
-    (!ui.statut || b.statut===ui.statut || (ui.statut==='actifs' && !['abandonne','achete'].includes(b.statut))) &&
+    (!ui.statut || b.statut===ui.statut || (ui.statut==='actifs' && !['abandonne','achete','vendu'].includes(b.statut))) &&
     (!ui.strat || b.strategie===ui.strat || b.strategie==='mixte') &&
     (!q || [b.titre,b.ville,b.adresse,b.type,b.pointsForts,b.pointsFaibles].join(' ').toLowerCase().includes(q))
   );
@@ -465,7 +468,7 @@ function filtered(){
 }
 
 function renderStats(){
-  const actifs = state.biens.filter(b=>!['abandonne'].includes(b.statut));
+  const actifs = state.biens.filter(b=>!['abandonne','vendu'].includes(b.statut));
   const scores = actifs.map(score).filter(x=>x!=null);
   const best = actifs.reduce((m,b)=>{const s=score(b); return s!=null && (!m || s>m.s) ? {b,s} : m}, null);
   const rends = actifs.map(b=>calc(b).rendNet).filter(x=>x!=null);
@@ -500,7 +503,7 @@ function cardHtml(b){
   const showLoc = b.strategie !== 'revente', showRev = b.strategie !== 'location';
   const phs = photosOf(b), ci = Math.min(cardIdx[b.id]||0, Math.max(0, phs.length-1)), img = phs[ci];
   const photo = img ? `style="background-image:url('${esc(img)}')"` : '';
-  return `<article class="card" onclick="openEditor('${b.id}')">
+  return `<article class="card ${b.statut==='vendu'?'vendu':''}" onclick="openEditor('${b.id}')">
     <div class="ph" id="ph-${b.id}" ${photo}>
       ${phs.length>1?`<button class="ph-nav l" onclick="event.stopPropagation();cardPhoto('${b.id}',-1)" aria-label="Photo précédente">‹</button><button class="ph-nav r" onclick="event.stopPropagation();cardPhoto('${b.id}',1)" aria-label="Photo suivante">›</button><span class="ph-count" id="phc-${b.id}">${ci+1}/${phs.length}</span>`:''}
       <div class="score" style="background:${scoreColor(s)}"><div>${s==null?'–':sc(s)}<small>/10</small></div></div>
@@ -508,7 +511,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">Note auto ${sc(n.note)}/10</span>`:''})()}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">Note auto ${sc(n.note)}/10</span>`:''})()}${b.verif && b.verif.enLigne===false && b.statut!=='vendu' ? `<span class="chip warnc" title="Vérifié le ${new Date(b.verif.date).toLocaleDateString('fr-FR')}">Annonce disparue ?</span>` : ''}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -2162,6 +2165,51 @@ function saveStrategie(){
   if (num('stMarge') != null) state.settings.objMarge = num('stMarge');
   state.settingsUpdatedAt = new Date().toISOString();
   save(); closeEditor(); renderAll(); toast('Stratégie enregistrée');
+}
+
+/* ---------- Vérifier si les annonces sont toujours en ligne ---------- */
+async function annonceEnLigne(url){
+  const r = await fetch('https://r.jina.ai/' + url, { headers:{ 'Accept':'application/json', 'X-No-Cache':'true' } });
+  const j = await r.json(); const D = j.data || {};
+  const texte = (String(D.title||'') + ' ' + String(D.content||'').slice(0, 2500)).toLowerCase();
+  if ((D.warning && /captcha/i.test(D.warning)) || r.status === 429) return null;           // impossible à vérifier
+  if ((D.httpStatus || 0) >= 400 || j.code >= 400) return false;
+  if (/n'est plus disponible|plus en ligne|n'existe plus|annonce (a été )?(supprimée|retirée|désactivée|expirée)|introuvable|page non trouvée|déjà vendu|bien (a été )?vendu|this (listing|page) (is no longer|does not exist)/i.test(texte)) return false;
+  const ids = new URL(url).pathname.split(/[\/\-_.]/).filter(t => t.length >= 6 && /\d/.test(t));
+  if (ids.length && D.url && !ids.some(id => String(D.url).includes(id) || texte.includes(id))) return false;   // redirigé ailleurs
+  return true;
+}
+async function verifierAnnonces(){
+  const cibles = state.biens.filter(b => b.lien && !['vendu','abandonne'].includes(b.statut));
+  const lbc = cibles.filter(b => /leboncoin\.fr/i.test(b.lien)), autres = cibles.filter(b => !/leboncoin\.fr/i.test(b.lien));
+  draft = null;
+  const box = () => document.getElementById('verifRes');
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Vérifier si les annonces sont en ligne</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+    <div class="modal-body" style="min-height:0"><div id="verifRes"><p class="hint">Vérification de ${autres.length} annonce(s)… (quelques secondes par annonce)</p></div></div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+  const disparues = [], enLigne = [], inconnues = [];
+  for (const [i,b] of autres.entries()){
+    if (box()) box().innerHTML = `<p class="hint">Vérification ${i+1} / ${autres.length} : ${esc(b.titre||b.lien)}…</p>`;
+    let ok = null; try { ok = await annonceEnLigne(b.lien); } catch(e){}
+    const cur = state.biens.find(x=>x.id===b.id);
+    if (ok !== null && cur){ cur.verif = { date: new Date().toISOString(), enLigne: ok }; cur.updatedAt = new Date().toISOString(); }
+    (ok === false ? disparues : ok ? enLigne : inconnues).push(b);
+  }
+  save(); renderList();
+  const ligne = (b, actions) => `<div class="journal-item" style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><b>${esc(b.titre||'Sans titre')}</b><div class="hint" style="margin:2px 0 0">${esc((b.lien||'').split('/')[2]||'')}</div></div><div style="display:flex;gap:6px;flex-shrink:0">${actions}</div></div>`;
+  const ouvrir = b => `<a class="btn sm" href="${esc(b.lien)}" target="_blank" rel="noopener">Ouvrir</a>`;
+  if (box()) box().innerHTML = `
+    ${disparues.length ? `<h4 class="sec" style="color:var(--bad)">Annonces disparues (${disparues.length})</h4>${disparues.map(b=>ligne(b, ouvrir(b)+`<button class="btn sm danger" onclick="marquerVendu('${b.id}',this)">Marquer vendu</button>`)).join('')}` : `<p><b>Aucune annonce disparue</b> parmi celles qu'on peut vérifier.</p>`}
+    ${enLigne.length ? `<p class="hint">${enLigne.length} annonce(s) toujours en ligne.</p>` : ''}
+    ${inconnues.length ? `<h4 class="sec">Impossible à vérifier (${inconnues.length})</h4>${inconnues.map(b=>ligne(b, ouvrir(b))).join('')}` : ''}
+    ${lbc.length ? `<h4 class="sec">Leboncoin : à vérifier à la main (${lbc.length})</h4><p class="hint" style="margin-top:0">Leboncoin bloque les vérifications automatiques. Ouvrez chaque annonce : si elle a disparu, marquez-la comme vendue.</p>${lbc.map(b=>ligne(b, ouvrir(b)+`<button class="btn sm" onclick="marquerVendu('${b.id}',this)">Marquer vendu</button>`)).join('')}` : ''}`;
+}
+function marquerVendu(id, btn){
+  const b = state.biens.find(x=>x.id===id); if (!b) return;
+  b.statut = 'vendu'; b.updatedAt = new Date().toISOString();
+  b.journal = b.journal || []; b.journal.push({ auteur: 'ImmoTrack', date: new Date().toISOString(), texte: 'Marqué comme vendu / annonce retirée.' });
+  save(); renderAll();
+  if (btn){ btn.textContent = '✓ Vendu'; btn.disabled = true; }
 }
 
 /* ---------- init ---------- */
