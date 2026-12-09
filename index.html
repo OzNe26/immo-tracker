@@ -2119,6 +2119,27 @@ function horsStrategie(b){
   if (S.strategie && S.strategie !== 'mixte' && b.strategie !== 'mixte' && b.strategie !== S.strategie) ec.push(`stratégie « ${lbl(STRATS,b.strategie)} » (vous visez ${lbl(STRATS,S.strategie).toLowerCase()})`);
   return { ecarts: ec };
 }
+// Questionnaire de stratégie (critères demandés par le prof) : réponses libres, laissées vides par défaut
+const Q_STRAT = [
+  { sec:'Critères de sélection', items:[
+    { k:'travauxDelai', l:'Délai maximum de travaux accepté', ph:'ex : 3 mois' },
+    { k:'travauxMontant', l:'Montant de travaux acceptable', ph:'ex : 30 000 € max, ou 500 €/m²' },
+    { k:'distance', l:'Distance maximale du bien', ph:'ex : 30 min de Reims' },
+    { k:'typeBien', l:'Type de bien recherché', ph:'ex : T2 en copropriété, maison de ville…' },
+    { k:'copro', l:'Ce qu\'on vérifie sur la copropriété', ph:'ex : PV d\'AG, charges, travaux votés…', area:true },
+    { k:'ville', l:'Type de ville et réglementation d\'urbanisme', ph:'ex : PLU, zone protégée, règles Airbnb…', area:true },
+    { k:'acces', l:'Accessibilité (parking, transports…)', ph:'ex : parking ou tram à moins de 10 min', area:true },
+    { k:'construction', l:'Date de construction et matériaux acceptés', ph:'ex : après 1980 (se casse et se refait vite)…', area:true },
+    { k:'fenetres', l:'Fenêtres', ph:'ex : double vitrage en bon état, PVC non jauni…', area:true },
+    { k:'sol', l:'Sol (observer le reflet)', ph:'ex : sol plan, pas d\'ondulation…', area:true },
+    { k:'airbnb', l:'Location Airbnb ou classique ?', opts:['À étudier','Airbnb','Location classique','Selon le bien'] },
+  ]},
+  { sec:'Pendant la visite', items:[
+    { k:'prises', l:'Isolation derrière les prises (démonter, passer le doigt)', ph:'Ce qu\'on regarde, ce qui est acceptable…', area:true },
+    { k:'briquet', l:'Test du briquet (prises et fenêtres)', ph:'Ce qu\'on regarde, ce qui est acceptable…', area:true },
+    { k:'abaque', l:'Abaque travaux (tant de € pour tant de m²)', ph:'ex : rafraîchissement X €/m², rénovation Y €/m²…', area:true },
+  ]},
+];
 let sStrat = null;
 function openStrategie(){
   draft = null; sStrat = structuredClone(strat());
@@ -2146,6 +2167,12 @@ function openStrategie(){
         <label class="f">Cash-flow mensuel visé (€)<input id="stCf" type="number" step="any" value="${esc(state.settings.objCashflow)}"></label>
         <label class="f">Marge minimum revente (€)<input id="stMarge" type="number" step="any" value="${esc(state.settings.objMarge)}"></label>
       </div>
+      ${(()=>{ const Q = sStrat.questionnaire || {}; const qv = k => esc(Q[k] ?? '');
+        return Q_STRAT.map(g=>`<h4 class="sec">Questionnaire : ${esc(g.sec)}</h4><div class="form">${g.items.map(it=>
+          it.opts ? `<label class="f">${esc(it.l)}<select data-q="${it.k}"><option value="">— pas encore décidé —</option>${it.opts.map(o=>`<option ${Q[it.k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`
+          : it.area ? `<label class="f full">${esc(it.l)}<textarea data-q="${it.k}" rows="2" placeholder="${esc(it.ph)}">${qv(it.k)}</textarea></label>`
+          : `<label class="f">${esc(it.l)}<input data-q="${it.k}" value="${qv(it.k)}" placeholder="${esc(it.ph)}"></label>`).join('')}</div>`).join('');
+      })()}
       ${sStrat.majLe?`<p class="hint">Dernière mise à jour : ${new Date(sStrat.majLe).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</p>`:''}
     </div>
     <div class="modal-foot"><div class="spacer"></div><button class="btn" onclick="closeEditor()">Annuler</button><button class="btn primary" onclick="saveStrategie()">Enregistrer</button></div>`;
@@ -2157,7 +2184,8 @@ function saveStrategie(){
   const S = {
     texte: g('stTexte'), strategie: g('stStrat') || null, budgetMax: num('stBudget'), travauxMax: num('stTravaux'), surfaceMin: num('stSurface'),
     dpeMax: g('stDpe') || null, villes: g('stVilles'),
-    types: [...document.querySelectorAll('.strat-types input:checked')].map(i=>i.value), majLe: new Date().toISOString()
+    types: [...document.querySelectorAll('.strat-types input:checked')].map(i=>i.value), majLe: new Date().toISOString(),
+    questionnaire: Object.fromEntries([...document.querySelectorAll('#modal [data-q]')].map(el=>[el.dataset.q, el.value.trim()]))
   };
   state.settings.strategie = S;
   if (num('stRend') != null) state.settings.objRendNet = num('stRend');
