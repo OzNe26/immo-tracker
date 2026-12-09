@@ -566,7 +566,7 @@ function sortTable(i){
 }
 
 /* ---------- éditeur ---------- */
-const TABS = [['infos','Infos'],['visite','Visite'],['achat','Achat & marché'],['travaux','Rénovation'],['location','Location'],['revente','Revente'],['nego','Offre max'],['notes','Notes /10'],['avis','Avis & journal'],['suivi','Suivi après achat']];
+const TABS = [['infos','Infos'],['visite','Visite'],['achat','Achat & marché'],['travaux','Rénovation'],['location','Location'],['compare','Longue durée vs Airbnb'],['revente','Revente'],['nego','Offre max'],['notes','Notes /10'],['avis','Avis & journal'],['suivi','Suivi après achat']];
 
 function openEditor(id){
   const b = id ? state.biens.find(x=>x.id===id) : null;
@@ -611,6 +611,8 @@ function renderSummary(){
   const fr = document.getElementById('fiscRes');
   if (fr && editTab==='location') fr.innerHTML = fiscLocHtml(draft);
   if (fr && editTab==='revente') fr.innerHTML = fiscRevHtml(draft);
+  const cr = document.getElementById('compRes');
+  if (cr) cr.innerHTML = compareResult(draft);
   const nr = document.getElementById('negoRes');
   if (nr) nr.innerHTML = negoResult(offreMax(draft));
 }
@@ -709,7 +711,9 @@ function renderEditor(){
       ${F('taxeFonciere','Taxe foncière (€/an)','number')}
       ${F('assurance','Assurance PNO (€/an)','number')}
       ${F('gestionPct','Frais de gestion (% des loyers)','number')}
-    </div><p class="hint">Le crédit (apport, taux, durée) se règle dans l'onglet « Achat & marché ».</p><div id="tabResult"></div><div id="fiscRes">${fiscLocHtml(d)}</div>`;
+    </div><p class="hint">Le crédit (apport, taux, durée) se règle dans l'onglet « Achat & marché ».</p>
+    <button class="btn" style="margin-top:4px" onclick="switchTab('compare')">Comparer : longue durée ou saisonnier (Airbnb) ?</button>
+    <div id="tabResult"></div><div id="fiscRes">${fiscLocHtml(d)}</div>`;
   }
   else if (editTab==='revente'){
     body = `<div class="form">
@@ -720,6 +724,7 @@ function renderEditor(){
   }
   else if (editTab==='visite'){ body = checklistHtml(d); }
   else if (editTab==='nego'){ body = negoHtml(d); }
+  else if (editTab==='compare'){ body = compareHtml(d); }
   else if (editTab==='suivi'){ body = suiviHtml(d); }
   else if (editTab==='notes'){
     const as = state.settings.associes;
@@ -2241,6 +2246,102 @@ function marquerVendu(id, btn){
   b.journal = b.journal || []; b.journal.push({ auteur: 'ImmoTrack', date: new Date().toISOString(), texte: 'Marqué comme vendu / annonce retirée.' });
   save(); renderAll();
   if (btn){ btn.textContent = '✓ Vendu'; btn.disabled = true; }
+}
+
+/* ---------- Comparaison location longue durée vs saisonnière (Airbnb) ---------- */
+const SAIS_DEF = { saisOccup: 60, saisSejour: 3, saisMenage: 40, saisMenageFacture: 30, saisCommission: 18.6, saisConciergerie: 0, saisChargesAn: 2000, saisMobilier: 6000, saisFiscal: 'reel' };
+const sv = (b, k) => (b[k] != null && b[k] !== '') ? b[k] : SAIS_DEF[k];
+function saisonnier(b, prixNuitForce){
+  const c = calc(b), tmi = n(state.settings.tmi);
+  const prixNuit = prixNuitForce != null ? prixNuitForce : n(b.saisPrixNuit);
+  const nuits = 365 * n(sv(b,'saisOccup')) / 100, sejours = nuits / Math.max(1, n(sv(b,'saisSejour')));
+  const brut = prixNuit * nuits + n(sv(b,'saisMenageFacture')) * sejours;
+  const commission = brut * n(sv(b,'saisCommission')) / 100;
+  const conciergerie = (brut - commission) * n(sv(b,'saisConciergerie')) / 100;
+  const menage = n(sv(b,'saisMenage')) * sejours;
+  const charges = n(sv(b,'saisChargesAn')) + n(b.chargesAn) + n(b.taxeFonciere) + n(b.assurance);
+  const net = brut - commission - conciergerie - menage - charges;
+  const mobilier = n(sv(b,'saisMobilier')), invest = c.coutTotal + mobilier;
+  const emprunt = Math.max(0, invest - n(b.apport));
+  const r = n(b.taux)/100/12, N = n(b.dureeAns)*12;
+  const mens = emprunt && N ? (r ? emprunt*r/(1-Math.pow(1+r,-N)) : emprunt/N) : 0;
+  // Impôt année 1
+  let impot, regime = sv(b,'saisFiscal'), note = '';
+  const reel = () => { const amort = (c.prixAchat + c.notaire)*0.85/30 + (c.travaux + c.imprevus)/15 + mobilier/7;
+    return Math.max(0, net - interetsAn1(emprunt, n(b.taux), mens) - amort) * (tmi + 17.2) / 100; };
+  if (regime === 'microNonClasse' && brut > 15000){ regime = 'reel'; note = 'Recettes > 15 000 € : passage obligatoire au régime réel. '; }
+  if (regime === 'microClasse' && brut > 77700){ regime = 'reel'; note = 'Recettes > 77 700 € : passage obligatoire au régime réel. '; }
+  if (regime === 'reel') impot = reel();
+  else impot = brut * (regime === 'microClasse' ? 0.5 : 0.7) * (tmi + 17.2) / 100;
+  const cf = net/12 - mens;
+  return { prixNuit, nuits, sejours, brut, commission, conciergerie, menage, charges, net, mobilier, invest, mens,
+    rendNet: invest ? net/invest*100 : null, cf, impot, cfNet: cf - impot/12, regime, note };
+}
+function longueDuree(b){
+  const c = calc(b), f = fisc(b).loc;
+  if (!f || c.cashflow == null) return null;
+  return { brut: c.loyerAnBrut, vacance: n(b.loyer)*n(b.vacanceMois), charges: c.chargesLoc, net: c.loyersEncaisses - c.chargesLoc,
+    rendNet: c.rendNet, mens: c.mensualite, cf: c.cashflow, impot: f.impot, cfNet: f.cfNet, invest: c.coutTotal };
+}
+// Prix par nuit à partir duquel l'Airbnb rapporte autant que la longue durée (cash-flow après impôt)
+function seuilNuit(b, cible){
+  let lo = 1, hi = 2000;
+  if (saisonnier(b, hi).cfNet < cible) return null;
+  for (let i = 0; i < 40; i++){ const m = (lo+hi)/2; if (saisonnier(b, m).cfNet >= cible) hi = m; else lo = m; }
+  return Math.ceil(hi);
+}
+function compareHtml(d){
+  const opt = (k, arr) => arr.map(([v,t]) => `<option value="${v}" ${sv(d,k)===v?'selected':''}>${t}</option>`).join('');
+  return `<p class="hint" style="margin-top:0">Compare ce que rapporte le bien loué à l'année (onglet Location) et loué à la nuit, type Airbnb. Les champs vides utilisent les valeurs grisées.</p>
+  <h4 class="sec">Location saisonnière : hypothèses</h4>
+  <div class="form">
+    ${P('saisPrixNuit','Prix moyen par nuit (€)','number','ex : 65')}
+    ${P('saisOccup','Taux d\'occupation (%)','number', SAIS_DEF.saisOccup)}
+    ${P('saisSejour','Durée moyenne d\'un séjour (nuits)','number', SAIS_DEF.saisSejour)}
+    ${P('saisMenageFacture','Frais de ménage facturés au voyageur (€)','number', SAIS_DEF.saisMenageFacture)}
+    ${P('saisMenage','Coût réel ménage + linge par séjour (€)','number', SAIS_DEF.saisMenage)}
+    ${P('saisCommission','Commission plateforme (%)','number', SAIS_DEF.saisCommission)}
+    ${P('saisConciergerie','Conciergerie (% des versements, 0 si vous gérez)','number', SAIS_DEF.saisConciergerie)}
+    ${P('saisChargesAn','Charges en plus (énergie, internet, consommables…) €/an','number', SAIS_DEF.saisChargesAn)}
+    ${P('saisMobilier','Achat du mobilier et de l\'équipement (€)','number', SAIS_DEF.saisMobilier)}
+    <label class="f">Fiscalité du saisonnier<select data-p="saisFiscal" data-rr="1">${opt('saisFiscal', [['reel','LMNP au réel (amortissements)'],['microNonClasse','Micro-BIC, meublé non classé (30 %)'],['microClasse','Micro-BIC, meublé classé (50 %)']])}</select></label>
+  </div>
+  <p class="hint">Commission Airbnb : environ 15,5 % + TVA, soit ~18,6 % retenus sur les versements (depuis octobre 2026). Le reste du bien (prix, crédit, charges, taxe foncière, TMI) vient des autres onglets.</p>
+  <div id="compRes">${compareResult(d)}</div>`;
+}
+function compareResult(d){
+  const L = longueDuree(d);
+  if (!L) return `<div class="result-box bad">Renseignez d'abord le loyer mensuel dans l'onglet Location, pour avoir la base de comparaison.</div>`;
+  if (!n(d.saisPrixNuit)){
+    const seuil = seuilNuit(d, L.cfNet);
+    return `<div class="result-box">Indiquez un prix moyen par nuit pour comparer.${seuil?` À ${sv(d,'saisOccup')} % d'occupation, l'Airbnb rapporte plus que la longue durée à partir d'environ <b>${eur(seuil)} la nuit</b>.`:''}</div>`;
+  }
+  const S = saisonnier(d);
+  const row = (lab, a, b, fmt = eur, better = 'max') => {
+    const ga = a!=null && b!=null && (better==='max' ? a > b : a < b), gb = a!=null && b!=null && (better==='max' ? b > a : b < a);
+    return `<tr><td>${lab}</td><td class="num" style="${ga?'font-weight:700;color:var(--good)':''}">${fmt(a)}</td><td class="num" style="${gb?'font-weight:700;color:var(--good)':''}">${fmt(b)}</td></tr>`;
+  };
+  const diff = S.cfNet - L.cfNet, seuil = seuilNuit(d, L.cfNet);
+  const dpeAlerte = d.dpe && d.dpe > 'E' ? `<br><b style="color:var(--bad)">DPE ${d.dpe} : un nouveau meublé de tourisme doit être classé entre A et E (et entre A et D à partir de 2034).</b>` : (d.dpe === 'E' ? `<br>DPE E : il faudra viser D au plus tard en 2034 pour continuer la location touristique.` : '');
+  return `<table class="notes-table" style="margin-top:12px"><thead><tr><th></th><th class="num">Longue durée</th><th class="num">Saisonnier</th></tr></thead><tbody>
+    ${row('Recettes par an', L.brut, S.brut)}
+    ${row('Frais de location par an (vacance, commission, ménage, conciergerie)', L.vacance + (L.charges - n(d.chargesAn) - n(d.taxeFonciere) - n(d.assurance)), S.commission + S.menage + S.conciergerie, eur, 'min')}
+    ${row('Charges par an', n(d.chargesAn) + n(d.taxeFonciere) + n(d.assurance), S.charges, eur, 'min')}
+    ${row('Revenu net par an', L.net, S.net)}
+    ${row('Investissement total', L.invest, S.invest, eur, 'min')}
+    ${row('Rendement net', L.rendNet, S.rendNet, pct)}
+    ${row('Mensualité du crédit', L.mens, S.mens, eur, 'min')}
+    ${row('Cash-flow avant impôt / mois', L.cf, S.cf)}
+    ${row('Impôt estimé / an (année 1)', L.impot, S.impot, eur, 'min')}
+    ${row('<b>Cash-flow après impôt / mois</b>', L.cfNet, S.cfNet)}
+  </tbody></table>
+  <div class="result-box ${diff >= 0 ? '' : 'bad'}" style="margin-top:12px">
+    ${diff >= 0 ? `<b>Le saisonnier rapporte environ ${eur(diff)} de plus par mois</b> (${eur(diff*12)} par an) après impôt.` : `<b>La longue durée est plus intéressante</b> : environ ${eur(-diff)} de plus par mois (${eur(-diff*12)} par an) après impôt.`}
+    ${seuil ? `<br>Point d'équilibre : à ${sv(d,'saisOccup')} % d'occupation, l'Airbnb devient plus rentable à partir de <b>${eur(seuil)} la nuit</b>.` : ''}
+    <br>Occupation : ${Math.round(S.nuits)} nuits par an, environ ${Math.round(S.sejours)} séjours (≈ ${Math.round(S.sejours/12)} par mois).
+    ${S.note ? `<br>${S.note}` : ''}${dpeAlerte}
+  </div>
+  <p class="hint">À prendre en compte en plus des chiffres : le saisonnier demande beaucoup plus de temps (accueil, ménage, messages) ou une conciergerie ; les recettes varient selon la saison ; il faut déclarer le meublé en mairie, vérifier que le règlement de copropriété l'autorise, et les règles peuvent encore se durcir. La longue durée est plus stable mais plus encadrée (bail, DPE, risque d'impayés). Estimations simplifiées, à valider avec un expert-comptable.</p>`;
 }
 
 /* ---------- init ---------- */

@@ -11,6 +11,7 @@ Outil simple pour suivre les biens immobiliers qu'on repère, pour de la **locat
 - **Checklist de visite** de 34 points (structure, équipements, copro, documents…) : OK, à surveiller ou problème, avec un commentaire. Les problèmes remontent sur la fiche.
 - **Rénovation** : postes de travaux, coûts, priorités et marge pour imprévus.
 - **Location** : rendement brut et net, cash-flow, **fiscalité** (location nue, LMNP, SCI à l'IS) et cash-flow après impôt.
+- **Longue durée vs Airbnb** : compare, pour chaque bien, la location à l'année et la location saisonnière (commission de la plateforme, ménage, conciergerie, charges, mobilier, fiscalité micro-BIC ou réel). L'outil donne le cash-flow après impôt de chaque option et le prix par nuit à partir duquel l'Airbnb devient plus rentable.
 - **Achat-revente** : marge après frais et coût de détention, **fiscalité** (particulier, SCI à l'IS, marchand de biens).
 - **Offre max** : le prix maximum à proposer pour atteindre vos objectifs de rendement, de cash-flow ou de marge, et le pourcentage de négociation nécessaire.
 - **Prix du marché** : comparaison automatique avec les **ventes réelles** du quartier (DVF, data.gouv.fr), autour du bien ou dans la commune.
