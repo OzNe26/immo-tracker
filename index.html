@@ -572,12 +572,63 @@ function openEditor(id){
   const b = id ? state.biens.find(x=>x.id===id) : null;
   draft = b ? structuredClone(b) : newBien();
   draft._isNew = !b;
+  draft._loadedAt = b ? b.updatedAt : null;
   editTab = 'infos';
   renderEditor();
   $('#ov').classList.add('open');
   document.body.style.overflow = 'hidden';
 }
-function closeEditor(){ $('#ov').classList.remove('open'); document.body.style.overflow=''; draft=null; }
+function closeEditor(){
+  if (draft && !draft._isNew){ clearTimeout(autoT); commitDraft(); }
+  if (document.getElementById('stTexte')){ clearTimeout(stratT); saveStrategie(true); }
+  $('#ov').classList.remove('open'); document.body.style.overflow=''; draft=null; pendingRemote=false;
+}
+/* ---------- Enregistrement automatique et mise à jour en direct des fiches ---------- */
+let autoT = null, stratT = null, pendingRemote = false;
+const stable = o => Array.isArray(o) ? '['+o.map(stable).join(',')+']' : (o && typeof o === 'object') ? '{'+Object.keys(o).filter(k=>!k.startsWith('_') && o[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+stable(o[k])).join(',')+'}' : JSON.stringify(o ?? null);
+function autoSave(){ if (!draft || draft._isNew) return; clearTimeout(autoT); autoT = setTimeout(commitDraft, 600); }
+function commitDraft(){
+  autoT = null;
+  if (!draft || draft._isNew) return;
+  const i = state.biens.findIndex(b=>b.id===draft.id); if (i < 0) return;
+  const clean = structuredClone(draft); for (const k of Object.keys(clean)) if (k.startsWith('_')) delete clean[k];
+  clean.photos = dedupePhotos(clean.photos);
+  const a = Object.assign({}, state.biens[i], { updatedAt: 0 }), b = Object.assign({}, clean, { updatedAt: 0 });
+  if (stable(a) === stable(b)) return;
+  clean.updatedAt = new Date().toISOString();
+  state.biens[i] = clean; draft.updatedAt = clean.updatedAt; draft._loadedAt = clean.updatedAt;
+  save(); renderList();
+  const m = document.getElementById('autoMsg'); if (m){ m.textContent = 'Enregistré et partagé ✓'; clearTimeout(m._t); m._t = setTimeout(()=>{ m.textContent=''; }, 2500); }
+}
+function modalTyping(){ const a = document.activeElement; return a && $('#modal').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); }
+// Appelé quand des modifications de l'autre arrivent : rafraîchit la fiche ou la stratégie ouverte
+function refreshOpenModal(){
+  if (!$('#ov').classList.contains('open')) return;
+  if (draft && !draft._isNew){
+    const rb = state.biens.find(b=>b.id===draft.id);
+    if (!rb){ draft = null; $('#ov').classList.remove('open'); document.body.style.overflow=''; toast('Ce bien a été supprimé par votre associé'); return; }
+    if (autoT) return;                                   // nos propres modifications partent d'abord
+    if (rb.updatedAt && rb.updatedAt !== draft._loadedAt && new Date(rb.updatedAt) > new Date(draft._loadedAt || 0)){
+      if (modalTyping()){ pendingRemote = true; return; }
+      const sc = $('#ov').scrollTop;
+      draft = structuredClone(rb); draft._isNew = false; draft._loadedAt = rb.updatedAt;
+      renderEditor(); $('#ov').scrollTop = sc;
+      const m = document.getElementById('autoMsg'); if (m) m.textContent = 'Mis à jour par votre associé';
+    }
+  } else if (document.getElementById('stTexte') && !stratT){
+    const S = strat();
+    if (S.majLe && S.majLe !== sStrat?.majLe){
+      if (modalTyping()){ pendingRemote = true; return; }
+      const sc = $('#ov').scrollTop; openStrategie(); $('#ov').scrollTop = sc;
+    }
+  }
+}
+document.addEventListener('focusout', () => { if (pendingRemote) setTimeout(()=>{ if (!modalTyping()){ pendingRemote = false; refreshOpenModal(); } }, 50); });
+// Stratégie : enregistrement automatique pendant la saisie
+['input','change'].forEach(ev => document.addEventListener(ev, e => {
+  if (!document.getElementById('stTexte') || !$('#modal').contains(e.target)) return;
+  clearTimeout(stratT); stratT = setTimeout(()=>{ stratT = null; saveStrategie(true); }, 800);
+}));
 
 function F(k, label, type='text', extra=''){
   const v = draft[k] ?? '';
@@ -591,6 +642,7 @@ function T(k, label, rows=3){
 }
 
 function renderSummary(){
+  autoSave();
   const c = calc(draft), s = score(draft);
   const el = document.getElementById('summary'); if (!el) return;
   el.innerHTML = `
@@ -748,15 +800,15 @@ function renderEditor(){
   }
 
   $('#modal').innerHTML = `
-    <div class="modal-head"><h2>${d._isNew?'Nouveau bien':esc(d.titre||'Sans titre')}</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+    <div class="modal-head"><h2>${d._isNew?'Nouveau bien':esc(d.titre||'Sans titre')}</h2><span id="autoMsg" class="hint" style="margin:0;color:var(--good)"></span><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
     <div class="summary" id="summary"></div>
     <div class="tabs">${TABS.map(([k,t])=>`<button class="${editTab===k?'on':''}" onclick="switchTab('${k}')">${t}</button>`).join('')}</div>
     <div class="modal-body">${body}</div>
     <div class="modal-foot">
       ${d._isNew?'':`<button class="btn danger" onclick="delBien()">Supprimer</button><button class="btn" onclick="dupBien()">Dupliquer</button>`}
       <div class="spacer"></div>
-      <button class="btn" onclick="closeEditor()">Annuler</button>
-      <button class="btn primary" onclick="saveBien()">Enregistrer</button>
+      ${d._isNew ? `<button class="btn" onclick="closeEditor()">Annuler</button><button class="btn primary" onclick="saveBien()">Enregistrer</button>`
+                 : `<span class="hint" style="margin:0 8px 0 0;align-self:center">Enregistré automatiquement et partagé en direct</span><button class="btn primary" onclick="closeEditor()">Fermer</button>`}
     </div>`;
   renderSummary();
 }
@@ -1171,7 +1223,7 @@ document.addEventListener('paste', e => {
 });
 
 function saveBien(){
-  const isNew = draft._isNew; delete draft._isNew;
+  const isNew = draft._isNew; delete draft._isNew; delete draft._loadedAt; clearTimeout(autoT); autoT = null;
   draft.updatedAt = new Date().toISOString();
   draft.photos = dedupePhotos(draft.photos);
   const id = draft.id;
@@ -1432,7 +1484,7 @@ function startRealtime(){
   es.onerror = () => { clearTimeout(es._t); es._t = setTimeout(()=>{ if (!syncState.busy) syncNow(); }, 2000); };
 }
 function refreshAfterSync(){
-  renderFilters(); renderList();
+  renderFilters(); renderList(); refreshOpenModal();
 }
 function renderSyncStatus(){
   const el = document.getElementById('syncStatus'); if (!el) return;
@@ -2180,10 +2232,10 @@ function openStrategie(){
       })()}
       ${sStrat.majLe?`<p class="hint">Dernière mise à jour : ${new Date(sStrat.majLe).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</p>`:''}
     </div>
-    <div class="modal-foot"><div class="spacer"></div><button class="btn" onclick="closeEditor()">Annuler</button><button class="btn primary" onclick="saveStrategie()">Enregistrer</button></div>`;
+    <div class="modal-foot"><span id="stMsg" class="hint" style="margin:0;color:var(--good);align-self:center"></span><div class="spacer"></div><span class="hint" style="margin:0 8px 0 0;align-self:center">Enregistré automatiquement et partagé en direct</span><button class="btn primary" onclick="saveStrategie()">Fermer</button></div>`;
   $('#ov').classList.add('open'); document.body.style.overflow='hidden';
 }
-function saveStrategie(){
+function saveStrategie(keepOpen){
   const g = id => document.getElementById(id).value.trim();
   const num = id => g(id) === '' ? null : Number(g(id));
   const S = {
@@ -2192,12 +2244,19 @@ function saveStrategie(){
     types: [...document.querySelectorAll('.strat-types input:checked')].map(i=>i.value), majLe: new Date().toISOString(),
     questionnaire: Object.fromEntries([...document.querySelectorAll('#modal [data-q]')].map(el=>[el.dataset.q, el.value.trim()]))
   };
+  const sig = x => stable([Object.assign({}, x, { majLe: 0 }), num('stRend') ?? state.settings.objRendNet, num('stCf') ?? state.settings.objCashflow, num('stMarge') ?? state.settings.objMarge]);
+  const avant = stable([Object.assign({}, strat(), { majLe: 0 }), state.settings.objRendNet, state.settings.objCashflow, state.settings.objMarge]);
+  if (keepOpen && sig(S) === avant) return;                // rien n'a changé
   state.settings.strategie = S;
   if (num('stRend') != null) state.settings.objRendNet = num('stRend');
   if (num('stCf') != null) state.settings.objCashflow = num('stCf');
   if (num('stMarge') != null) state.settings.objMarge = num('stMarge');
   state.settingsUpdatedAt = new Date().toISOString();
-  save(); closeEditor(); renderAll(); toast('Stratégie enregistrée');
+  sStrat = structuredClone(S);
+  save(); renderList();
+  if (keepOpen){ const m = document.getElementById('stMsg'); if (m){ m.textContent = 'Enregistré et partagé ✓'; clearTimeout(m._t); m._t = setTimeout(()=>{ m.textContent=''; }, 2500); } return; }
+  clearTimeout(stratT); stratT = null;
+  $('#ov').classList.remove('open'); document.body.style.overflow=''; renderAll(); toast('Stratégie enregistrée');
 }
 
 /* ---------- Vérifier si les annonces sont toujours en ligne ---------- */
