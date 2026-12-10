@@ -578,15 +578,28 @@ function openEditor(id){
   $('#ov').classList.add('open');
   document.body.style.overflow = 'hidden';
 }
-function closeEditor(){
-  if (draft && !draft._isNew){ clearTimeout(autoT); commitDraft(); }
-  if (document.getElementById('stTexte')){ clearTimeout(stratT); saveStrategie(true); }
-  $('#ov').classList.remove('open'); document.body.style.overflow=''; draft=null; pendingRemote=false;
+function closeEditor(force){
+  if (!force && ((draft && !draft._isNew && draftDirty()) || (document.getElementById('stTexte') && stratEdited))){
+    if (!confirm('Vous avez des modifications non enregistrées. Fermer sans enregistrer ?')) return;
+  }
+  $('#ov').classList.remove('open'); document.body.style.overflow=''; draft=null; pendingRemote=false; stratEdited=false;
 }
 /* ---------- Enregistrement automatique et mise à jour en direct des fiches ---------- */
-let autoT = null, stratT = null, pendingRemote = false;
+let autoT = null, stratT = null, pendingRemote = false, stratEdited = false;
+// La fiche ouverte a-t-elle des modifications pas encore enregistrées ?
+function draftDirty(){
+  if (!draft || draft._isNew) return false;
+  const rb = state.biens.find(b=>b.id===draft.id); if (!rb) return false;
+  return stable(Object.assign({}, rb, { updatedAt: 0 })) !== stable(Object.assign({}, draft, { updatedAt: 0, photos: dedupePhotos(draft.photos) }));
+}
+function reloadFromRemote(){
+  const rb = state.biens.find(b=>b.id===draft?.id); if (!rb) return;
+  const sc = $('#ov').scrollTop;
+  draft = structuredClone(rb); draft._isNew = false; draft._loadedAt = rb.updatedAt;
+  renderEditor(); $('#ov').scrollTop = sc;
+}
 const stable = o => Array.isArray(o) ? '['+o.map(stable).join(',')+']' : (o && typeof o === 'object') ? '{'+Object.keys(o).filter(k=>!k.startsWith('_') && o[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+stable(o[k])).join(',')+'}' : JSON.stringify(o ?? null);
-function autoSave(){ if (!draft || draft._isNew) return; clearTimeout(autoT); autoT = setTimeout(commitDraft, 600); }
+function autoSave(){ /* enregistrement manuel (bouton Enregistrer) */ }
 function commitDraft(){
   autoT = null;
   if (!draft || draft._isNew) return;
@@ -607,27 +620,35 @@ function refreshOpenModal(){
   if (draft && !draft._isNew){
     const rb = state.biens.find(b=>b.id===draft.id);
     if (!rb){ draft = null; $('#ov').classList.remove('open'); document.body.style.overflow=''; toast('Ce bien a été supprimé par votre associé'); return; }
-    if (autoT) return;                                   // nos propres modifications partent d'abord
     if (rb.updatedAt && rb.updatedAt !== draft._loadedAt && new Date(rb.updatedAt) > new Date(draft._loadedAt || 0)){
+      if (draftDirty()){
+        // On ne touche pas à vos modifications en cours : on prévient seulement
+        const m = document.getElementById('autoMsg');
+        if (m) m.innerHTML = `<span style="color:var(--warn)">Votre associé vient de modifier cette fiche.</span> <a href="#" onclick="if(confirm('Remplacer vos modifications non enregistrées par sa version ?'))reloadFromRemote();return false">Voir sa version</a>`;
+        return;
+      }
       if (modalTyping()){ pendingRemote = true; return; }
-      const sc = $('#ov').scrollTop;
-      draft = structuredClone(rb); draft._isNew = false; draft._loadedAt = rb.updatedAt;
-      renderEditor(); $('#ov').scrollTop = sc;
-      const m = document.getElementById('autoMsg'); if (m) m.textContent = 'Mis à jour par votre associé';
+      reloadFromRemote();
+      const m = document.getElementById('autoMsg'); if (m){ m.textContent = 'Mis à jour par votre associé'; clearTimeout(m._t); m._t = setTimeout(()=>{ m.textContent=''; }, 4000); }
     }
-  } else if (document.getElementById('stTexte') && !stratT){
+  } else if (document.getElementById('stTexte')){
     const S = strat();
     if (S.majLe && S.majLe !== sStrat?.majLe){
+      if (stratEdited){
+        const m = document.getElementById('stMsg');
+        if (m) m.innerHTML = `<span style="color:var(--warn)">Votre associé vient de modifier la stratégie.</span> <a href="#" onclick="if(confirm('Remplacer vos modifications non enregistrées par sa version ?')){stratEdited=false;openStrategie();}return false">Voir sa version</a>`;
+        return;
+      }
       if (modalTyping()){ pendingRemote = true; return; }
       const sc = $('#ov').scrollTop; openStrategie(); $('#ov').scrollTop = sc;
+      const m = document.getElementById('stMsg'); if (m) m.textContent = 'Mis à jour par votre associé';
     }
   }
 }
 document.addEventListener('focusout', () => { if (pendingRemote) setTimeout(()=>{ if (!modalTyping()){ pendingRemote = false; refreshOpenModal(); } }, 50); });
-// Stratégie : enregistrement automatique pendant la saisie
+// Stratégie : on note qu'il y a des modifications en cours
 ['input','change'].forEach(ev => document.addEventListener(ev, e => {
-  if (!document.getElementById('stTexte') || !$('#modal').contains(e.target)) return;
-  clearTimeout(stratT); stratT = setTimeout(()=>{ stratT = null; saveStrategie(true); }, 800);
+  if (document.getElementById('stTexte') && $('#modal').contains(e.target)) stratEdited = true;
 }));
 
 function F(k, label, type='text', extra=''){
@@ -642,7 +663,7 @@ function T(k, label, rows=3){
 }
 
 function renderSummary(){
-  autoSave();
+  if (draft && !draft._isNew){ const m = document.getElementById('autoMsg'); if (m && !m.innerHTML.includes('associé')) m.innerHTML = draftDirty() ? '<span style="color:var(--warn)">Modifications non enregistrées</span>' : ''; }
   const c = calc(draft), s = score(draft);
   const el = document.getElementById('summary'); if (!el) return;
   el.innerHTML = `
@@ -807,8 +828,8 @@ function renderEditor(){
     <div class="modal-foot">
       ${d._isNew?'':`<button class="btn danger" onclick="delBien()">Supprimer</button><button class="btn" onclick="dupBien()">Dupliquer</button>`}
       <div class="spacer"></div>
-      ${d._isNew ? `<button class="btn" onclick="closeEditor()">Annuler</button><button class="btn primary" onclick="saveBien()">Enregistrer</button>`
-                 : `<span class="hint" style="margin:0 8px 0 0;align-self:center">Enregistré automatiquement et partagé en direct</span><button class="btn primary" onclick="closeEditor()">Fermer</button>`}
+      <button class="btn" onclick="closeEditor()">Annuler</button>
+      <button class="btn primary" onclick="saveBien()">Enregistrer</button>
     </div>`;
   renderSummary();
 }
@@ -1229,19 +1250,19 @@ function saveBien(){
   const id = draft.id;
   if (isNew) state.biens.push(draft);
   else { const i = state.biens.findIndex(b=>b.id===draft.id); if (i<0) state.biens.push(draft); else state.biens[i] = draft; }
-  save(); closeEditor(); renderList(); toast('Bien enregistré');
+  save(); closeEditor(true); renderList(); toast('Bien enregistré et partagé');
   if (!state.biens.find(b=>b.id===id)?.lat) geocodeBienInState(id);
 }
 function delBien(){
   if (!confirm('Supprimer définitivement ce bien ?')) return;
   state.deleted[draft.id] = new Date().toISOString();
   state.biens = state.biens.filter(b=>b.id!==draft.id);
-  save(); closeEditor(); renderList(); toast('Bien supprimé');
+  save(); closeEditor(true); renderList(); toast('Bien supprimé');
 }
 function dupBien(){
   const c = structuredClone(draft); delete c._isNew;
   c.id = uid(); c.titre = (c.titre||'Sans titre')+' (copie)'; c.createdAt = c.updatedAt = new Date().toISOString();
-  state.biens.push(c); save(); closeEditor(); renderList(); toast('Bien dupliqué');
+  state.biens.push(c); save(); closeEditor(true); renderList(); toast('Bien dupliqué');
 }
 
 /* ---------- paramètres ---------- */
@@ -2232,7 +2253,7 @@ function openStrategie(){
       })()}
       ${sStrat.majLe?`<p class="hint">Dernière mise à jour : ${new Date(sStrat.majLe).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</p>`:''}
     </div>
-    <div class="modal-foot"><span id="stMsg" class="hint" style="margin:0;color:var(--good);align-self:center"></span><div class="spacer"></div><span class="hint" style="margin:0 8px 0 0;align-self:center">Enregistré automatiquement et partagé en direct</span><button class="btn primary" onclick="saveStrategie()">Fermer</button></div>`;
+    <div class="modal-foot"><span id="stMsg" class="hint" style="margin:0;color:var(--good);align-self:center"></span><div class="spacer"></div><button class="btn" onclick="closeEditor()">Annuler</button><button class="btn primary" onclick="saveStrategie()">Enregistrer</button></div>`;
   $('#ov').classList.add('open'); document.body.style.overflow='hidden';
 }
 function saveStrategie(keepOpen){
@@ -2255,7 +2276,7 @@ function saveStrategie(keepOpen){
   sStrat = structuredClone(S);
   save(); renderList();
   if (keepOpen){ const m = document.getElementById('stMsg'); if (m){ m.textContent = 'Enregistré et partagé ✓'; clearTimeout(m._t); m._t = setTimeout(()=>{ m.textContent=''; }, 2500); } return; }
-  clearTimeout(stratT); stratT = null;
+  clearTimeout(stratT); stratT = null; stratEdited = false;
   $('#ov').classList.remove('open'); document.body.style.overflow=''; renderAll(); toast('Stratégie enregistrée');
 }
 
