@@ -1,6 +1,6 @@
 {
-  "name": "ImmoTrack",
-  "short_name": "ImmoTrack",
+  "name": "SCI GD",
+  "short_name": "SCI GD",
   "description": "Suivi des biens immobiliers : notes, travaux, rentabilité.",
   "start_url": "./",
   "display": "standalone",
