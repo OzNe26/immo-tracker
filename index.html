@@ -2491,7 +2491,7 @@ function openOffres(){
   $('#ov').classList.add('open'); document.body.style.overflow='hidden';
 }
 function editOffre(bienId, offreId){
-  const choix = state.biens.filter(b => b.statut !== 'vendu' || b.id === bienId);
+  const choix = state.biens.filter(b => b.statut === 'visite' || b.id === bienId);   // seulement les biens visités
   const b = bienId ? state.biens.find(x=>x.id===bienId) : null;
   const o = b && offreId ? (b.offres||[]).find(x=>x.id===offreId) : null;
   offreEdit = { bienId: b?.id || '', offreId: o?.id || null };
@@ -2500,8 +2500,9 @@ function editOffre(bienId, offreId){
   $('#modal').innerHTML = `<div class="modal-head"><h2>${o?'Modifier l\'offre':'Nouvelle offre'}</h2><button class="btn sm" onclick="openOffres()">Retour</button></div>
     <div class="modal-body">
       <div class="form">
-        <label class="f full">Appartement<select id="ofBien" onchange="offreInfos()"><option value="">— choisir un bien —</option>${choix.map(x=>`<option value="${x.id}" ${x.id===b?.id?'selected':''}>${esc((x.titre||'Sans titre').slice(0,60))}${x.ville?' · '+esc(x.ville):''}${x.prixAffiche?' · '+eur(x.prixAffiche):''}</option>`).join('')}</select></label>
+        <label class="f full">Appartement<select id="ofBien" onchange="offreInfos()"><option value="">${choix.length ? '— choisir un bien visité —' : '— aucun bien au statut « Visité » —'}</option>${choix.map(x=>`<option value="${x.id}" ${x.id===b?.id?'selected':''}>${esc((x.titre||'Sans titre').slice(0,60))}${x.ville?' · '+esc(x.ville):''}${x.prixAffiche?' · '+eur(x.prixAffiche):''}</option>`).join('')}</select></label>
       </div>
+      ${choix.length ? '' : `<p class="hint">Seuls les biens au statut « Visité » apparaissent ici. Passez un bien en « Visité » dans sa fiche (onglet Infos) pour pouvoir lui faire une offre.</p>`}
       <div id="ofInfos" style="margin:10px 0"></div>
       <div class="form">
         <label class="f">Prix proposé (€)<input id="ofPrix" type="number" step="any" value="${v('prix')}" oninput="offreInfos()"></label>
