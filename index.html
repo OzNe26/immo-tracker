@@ -1115,6 +1115,7 @@ function handleHash(){
 }
 const lienKey = u => String(u||'').split('#')[0].split('?')[0].replace(/\/$/,'').toLowerCase();
 function importAnnonce(d, note){
+  if (typeof d.titre === 'string') d.titre = d.titre.split('\n')[0].trim();
   const exist = d.lien && state.biens.find(b=>b.lien && lienKey(b.lien)===lienKey(d.lien));
   if (exist){
     // Déjà dans la liste : on complète la fiche (photos manquantes, champs vides) sans écraser ce qui a été saisi
