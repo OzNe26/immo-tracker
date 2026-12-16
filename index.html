@@ -188,6 +188,14 @@ label.f{position:relative}
 .strat-types{display:flex;flex-wrap:wrap;gap:8px}
 .strat-types label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13.5px}
 .strat-types input{width:auto}
+.of-row{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;cursor:pointer;background:#fff}
+.of-row:hover{border-color:#c6ccc7}
+.of-thumb{width:64px;height:48px;border-radius:8px;background:#e9eee0 center/cover}
+.of-st{font-size:11.5px;font-weight:700;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.of-st.brouillon{background:#eef0ec}.of-st.envoyee{background:#e6eefb;color:#2b56a5}.of-st.contre{background:#fff4d6;color:#8a6200}
+.of-st.acceptee{background:var(--accent-soft);color:var(--accent)}.of-st.refusee{background:#f6e3e3;color:var(--bad)}.of-st.retiree{background:#e9e9e9;color:#555}
+.of-hist{border-left:3px solid var(--line);padding-left:10px;margin:6px 0;font-size:13px}
+@media (max-width:640px){ #btnOffres{padding:7px 9px} }
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -217,6 +225,7 @@ label.f{position:relative}
       <button role="menuitem" onclick="verifierAnnonces()">Vérifier si les annonces sont en ligne</button>
     </div>
   </div>
+  <button class="btn ghost" id="btnOffres" onclick="openOffres()" title="Suivi des offres">Offres</button>
   <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">Stratégie</button>
   <button class="btn ghost" id="btnLink" onclick="openLinkAdder()" title="Ajouter une annonce en collant son lien">Ajouter un lien</button>
   <button class="btn primary" id="btnNew">+ Nouveau bien</button>
@@ -521,7 +530,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">Note auto ${sc(n.note)}/10</span>`:''})()}${b.verif && b.verif.enLigne===false && b.statut!=='vendu' ? `<span class="chip warnc" title="Vérifié le ${new Date(b.verif.date).toLocaleDateString('fr-FR')}">Annonce disparue ?</span>` : ''}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">Note auto ${sc(n.note)}/10</span>`:''})()}${(()=>{const o=derniereOffre(b);return o?`<span class="of-st ${o.statut}">${esc(lbl(OFFRE_ST,o.statut))} · ${eur(['contre','acceptee'].includes(o.statut)&&o.contre?o.contre:o.prix)}</span>`:''})()}${b.verif && b.verif.enLigne===false && b.statut!=='vendu' ? `<span class="chip warnc" title="Vérifié le ${new Date(b.verif.date).toLocaleDateString('fr-FR')}">Annonce disparue ?</span>` : ''}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -627,6 +636,7 @@ function modalTyping(){ const a = document.activeElement; return a && $('#modal'
 // Appelé quand des modifications de l'autre arrivent : rafraîchit la fiche ou la stratégie ouverte
 function refreshOpenModal(){
   if (!$('#ov').classList.contains('open')) return;
+  if (document.getElementById('offresList')){ const sc = $('#ov').scrollTop; openOffres(); $('#ov').scrollTop = sc; return; }
   if (draft && !draft._isNew){
     const rb = state.biens.find(b=>b.id===draft.id);
     if (!rb){ draft = null; $('#ov').classList.remove('open'); document.body.style.overflow=''; toast('Ce bien a été supprimé par votre associé'); return; }
@@ -2443,6 +2453,119 @@ function compareResult(d){
     ${S.note ? `<br>${S.note}` : ''}${dpeAlerte}
   </div>
   <p class="hint">À prendre en compte en plus des chiffres : le saisonnier demande beaucoup plus de temps (accueil, ménage, messages) ou une conciergerie ; les recettes varient selon la saison ; il faut déclarer le meublé en mairie, vérifier que le règlement de copropriété l'autorise, et les règles peuvent encore se durcir. La longue durée est plus stable mais plus encadrée (bail, DPE, risque d'impayés). Estimations simplifiées, à valider avec un expert-comptable.</p>`;
+}
+
+/* ---------- Offres : suivi des offres faites sur les biens ---------- */
+const OFFRE_ST = [['brouillon','À envoyer'],['envoyee','Envoyée'],['contre','Contre-offre reçue'],['acceptee','Acceptée'],['refusee','Refusée'],['retiree','Retirée']];
+const OFFRE_COND = ["Sous réserve d'obtention du prêt", 'Sous réserve des diagnostics', 'Sous réserve de visite / contre-visite', 'Offre ferme (sans condition)'];
+let offreEdit = null;   // { bienId, offreId } quand le formulaire est ouvert
+function derniereOffre(b){ const o = (b.offres||[]).filter(x=>x.statut!=='retiree'); return o.length ? o.slice().sort((a,c)=>(c.date||'').localeCompare(a.date||''))[0] : null; }
+function toutesOffres(){
+  const out = [];
+  for (const b of state.biens) for (const o of (b.offres||[])) out.push({ b, o });
+  const ordre = { contre:0, envoyee:1, brouillon:2, acceptee:3, refusee:4, retiree:5 };
+  return out.sort((x,y) => (ordre[x.o.statut]??9) - (ordre[y.o.statut]??9) || (y.o.date||'').localeCompare(x.o.date||''));
+}
+function openOffres(){
+  draft = null; offreEdit = null;
+  const list = toutesOffres();
+  const enCours = list.filter(x=>['envoyee','contre','brouillon'].includes(x.o.statut));
+  const ligne = ({b,o}) => {
+    const ref = n(b.prixAffiche), px = o.statut==='contre' && o.contre ? o.contre : o.prix, ec = ref && o.prix ? (o.prix-ref)/ref*100 : null;
+    const fin = o.validite ? Math.ceil((new Date(o.validite) - new Date())/86400000) : null;
+    return `<div class="of-row" onclick="editOffre('${b.id}','${o.id}')">
+      <div class="of-thumb" style="${mainPhoto(b)?`background-image:url('${esc(mainPhoto(b))}')`:''}"></div>
+      <div><b>${esc(b.titre||'Sans titre')}</b> <span class="hint" style="margin:0">${esc(b.ville||'')}</span>
+        <div style="font-size:13px;margin-top:2px">Offre <b>${eur(o.prix)}</b>${ref?` · affiché ${eur(ref)} (<span class="${ec<0?'pos':''}">${ec>=0?'+':''}${pct(ec)}</span>)`:''}${['contre','acceptee'].includes(o.statut)&&o.contre?` · ${o.statut==='acceptee'?'acceptée à':'contre-offre'} <b>${eur(o.contre)}</b>`:''}</div>
+        <div class="hint" style="margin:2px 0 0">Faite le ${o.date?new Date(o.date).toLocaleDateString('fr-FR'):'—'}${fin!=null && ['envoyee','contre'].includes(o.statut)?` · ${fin>=0?`réponse attendue sous ${fin} jour${fin>1?'s':''}`:'<span style="color:var(--bad)">délai dépassé</span>'}`:''}${(o.conditions||[]).length?` · ${esc(o.conditions.join(', '))}`:''}</div></div>
+      <span class="of-st ${o.statut}">${esc(lbl(OFFRE_ST,o.statut))}</span></div>`;
+  };
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Offres</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
+    <div class="modal-body" id="offresList">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn primary" onclick="editOffre()">+ Nouvelle offre</button>
+        <span class="hint" style="margin:0">${enCours.length} offre(s) en cours · ${list.filter(x=>x.o.statut==='acceptee').length} acceptée(s)</span>
+      </div>
+      ${list.length ? list.map(ligne).join('') : `<div class="empty" style="padding:30px">Aucune offre pour l'instant. Cliquez sur « + Nouvelle offre » et choisissez l'appartement.</div>`}
+    </div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+}
+function editOffre(bienId, offreId){
+  const choix = state.biens.filter(b => b.statut !== 'vendu' || b.id === bienId);
+  const b = bienId ? state.biens.find(x=>x.id===bienId) : null;
+  const o = b && offreId ? (b.offres||[]).find(x=>x.id===offreId) : null;
+  offreEdit = { bienId: b?.id || '', offreId: o?.id || null };
+  const today = new Date().toISOString().slice(0,10), plus7 = new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+  const v = (k, def='') => esc(o?.[k] ?? def);
+  $('#modal').innerHTML = `<div class="modal-head"><h2>${o?'Modifier l\'offre':'Nouvelle offre'}</h2><button class="btn sm" onclick="openOffres()">Retour</button></div>
+    <div class="modal-body">
+      <div class="form">
+        <label class="f full">Appartement<select id="ofBien" onchange="offreInfos()"><option value="">— choisir un bien —</option>${choix.map(x=>`<option value="${x.id}" ${x.id===b?.id?'selected':''}>${esc((x.titre||'Sans titre').slice(0,60))}${x.ville?' · '+esc(x.ville):''}${x.prixAffiche?' · '+eur(x.prixAffiche):''}</option>`).join('')}</select></label>
+      </div>
+      <div id="ofInfos" style="margin:10px 0"></div>
+      <div class="form">
+        <label class="f">Prix proposé (€)<input id="ofPrix" type="number" step="any" value="${v('prix')}" oninput="offreInfos()"></label>
+        <label class="f">Date de l'offre<input id="ofDate" type="date" value="${v('date', today)}"></label>
+        <label class="f">Réponse attendue avant le<input id="ofValid" type="date" value="${v('validite', plus7)}"></label>
+        <label class="f">Statut<select id="ofStatut" onchange="document.getElementById('ofContreWrap').style.display=this.value==='contre'?'':'none'">${OFFRE_ST.map(([k,t])=>`<option value="${k}" ${(o?.statut||'brouillon')===k?'selected':''}>${t}</option>`).join('')}</select></label>
+        <label class="f" id="ofContreWrap" style="${o?.statut==='contre'?'':'display:none'}">Prix de la contre-offre (€)<input id="ofContre" type="number" step="any" value="${v('contre')}"></label>
+        <label class="f">Agence / interlocuteur<input id="ofContact" value="${v('contact', b?.contact||'')}"></label>
+      </div>
+      <h4 class="sec">Conditions</h4>
+      <div class="strat-types">${OFFRE_COND.map(c=>`<label><input type="checkbox" class="ofCond" value="${esc(c)}" ${(o?.conditions||[]).includes(c)?'checked':''}> ${esc(c)}</label>`).join('')}</div>
+      <h4 class="sec">Notes</h4>
+      <textarea id="ofNotes" rows="4" placeholder="Arguments de négociation, réponse de l'agent, prochaine étape…">${v('notes')}</textarea>
+      ${(o?.historique||[]).length ? `<h4 class="sec">Historique</h4>${o.historique.slice().reverse().map(h=>`<div class="of-hist"><b>${new Date(h.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</b> · ${esc(h.texte)}</div>`).join('')}` : ''}
+    </div>
+    <div class="modal-foot">
+      ${o?`<button class="btn danger" onclick="supprimerOffre()">Supprimer l'offre</button>`:''}
+      <div class="spacer"></div>
+      <button class="btn" onclick="openOffres()">Annuler</button>
+      <button class="btn primary" onclick="enregistrerOffre()">Enregistrer</button>
+    </div>`;
+  offreInfos();
+}
+function offreInfos(){
+  const el = document.getElementById('ofInfos'); if (!el) return;
+  const b = state.biens.find(x=>x.id===document.getElementById('ofBien').value);
+  if (!b){ el.innerHTML = ''; return; }
+  const om = offreMax(b), prix = Number(document.getElementById('ofPrix').value) || null, ref = n(b.prixAffiche);
+  const pm = prixMarche(b);
+  el.innerHTML = `<div class="result-box" style="background:#f7f9fc">Prix affiché : <b>${eur(ref||null)}</b>${om.best!=null?` · offre max conseillée : <b>${eur(om.best)}</b> <a href="#" onclick="document.getElementById('ofPrix').value=Math.floor(${om.best}/500)*500;offreInfos();return false">utiliser</a>`:''}${pm&&b.surface?` · marché ≈ ${eur(pm*b.surface)}`:''}
+    ${prix && ref ? `<br>Votre offre : <b>${eur(prix)}</b>, soit <b>${pct((prix-ref)/ref*100)}</b> par rapport au prix affiché${om.best!=null ? (prix <= om.best ? ' · <span class="pos">dans vos objectifs</span>' : ' · <span class="neg">au-dessus de l\'offre max</span>') : ''}` : ''}</div>`;
+}
+function enregistrerOffre(){
+  const g = id => document.getElementById(id)?.value.trim() ?? '';
+  const b = state.biens.find(x=>x.id===g('ofBien'));
+  if (!b){ alert('Choisissez l\'appartement concerné.'); return; }
+  if (!Number(g('ofPrix'))){ alert('Indiquez le prix proposé.'); return; }
+  b.offres = b.offres || [];
+  // L'offre a pu être créée sur un autre bien puis déplacée
+  if (offreEdit?.offreId && offreEdit.bienId && offreEdit.bienId !== b.id){
+    const ancien = state.biens.find(x=>x.id===offreEdit.bienId);
+    if (ancien){ ancien.offres = (ancien.offres||[]).filter(x=>x.id!==offreEdit.offreId); ancien.updatedAt = new Date().toISOString(); }
+  }
+  let o = b.offres.find(x=>x.id===offreEdit?.offreId);
+  const now = new Date().toISOString();
+  const nouv = { prix: Number(g('ofPrix')), date: g('ofDate'), validite: g('ofValid'), statut: g('ofStatut'), contre: Number(g('ofContre')) || null,
+    contact: g('ofContact'), notes: g('ofNotes'), conditions: [...document.querySelectorAll('.ofCond:checked')].map(i=>i.value) };
+  if (!o){ o = { id: uid(), historique: [] }; b.offres.push(o); o.historique.push({ date: now, texte: `Offre créée : ${eur(nouv.prix)} (${lbl(OFFRE_ST,nouv.statut)})` }); }
+  else {
+    if (o.statut !== nouv.statut) o.historique.push({ date: now, texte: `Statut : ${lbl(OFFRE_ST,o.statut)} → ${lbl(OFFRE_ST,nouv.statut)}${nouv.statut==='contre'&&nouv.contre?` (${eur(nouv.contre)})`:''}` });
+    if (o.prix !== nouv.prix) o.historique.push({ date: now, texte: `Prix : ${eur(o.prix)} → ${eur(nouv.prix)}` });
+  }
+  Object.assign(o, nouv);
+  // Mise à jour du bien : statut « Offre faite » et prix négocié si l'offre est acceptée
+  if (['envoyee','contre'].includes(o.statut) && ['repere','contact','visite'].includes(b.statut)) b.statut = 'offre';
+  if (o.statut === 'acceptee'){ b.prixNegocie = o.contre || o.prix; if (['repere','contact','visite'].includes(b.statut)) b.statut = 'offre'; }
+  b.updatedAt = now;
+  save(); renderList(); toast('Offre enregistrée et partagée'); openOffres();
+}
+function supprimerOffre(){
+  if (!confirm('Supprimer cette offre ?')) return;
+  const b = state.biens.find(x=>x.id===offreEdit?.bienId); if (!b) return;
+  b.offres = (b.offres||[]).filter(x=>x.id!==offreEdit.offreId); b.updatedAt = new Date().toISOString();
+  save(); renderList(); toast('Offre supprimée'); openOffres();
 }
 
 /* ---------- init ---------- */
