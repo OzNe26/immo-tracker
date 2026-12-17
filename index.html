@@ -223,6 +223,7 @@ label.f{position:relative}
       <button id="btnCsv" role="menuitem">Exporter pour Excel (CSV)</button>
       <hr>
       <button role="menuitem" onclick="verifierAnnonces()">Vérifier si les annonces sont en ligne</button>
+      <button role="menuitem" onclick="openCapacite()">Capacité d'emprunt</button>
     </div>
   </div>
   <button class="btn ghost" id="btnOffres" onclick="openOffres()" title="Suivi des offres">Offres</button>
@@ -846,7 +847,7 @@ function renderEditor(){
     <div class="tabs">${TABS.map(([k,t])=>`<button class="${editTab===k?'on':''}" onclick="switchTab('${k}')">${t}</button>`).join('')}</div>
     <div class="modal-body">${body}</div>
     <div class="modal-foot">
-      ${d._isNew?'':`<button class="btn danger" onclick="delBien()">Supprimer</button><button class="btn" onclick="dupBien()">Dupliquer</button>`}
+      ${d._isNew?'':`<button class="btn danger" onclick="delBien()">Supprimer</button><button class="btn" onclick="dupBien()">Dupliquer</button><button class="btn" onclick="dossierBanque()">Dossier banque (PDF)</button>`}
       <div class="spacer"></div>
       <button class="btn" onclick="closeEditor()">Annuler</button>
       <button class="btn primary" onclick="saveBien()">Enregistrer</button>
@@ -1320,6 +1321,7 @@ function renderSettings(){
       <p class="hint"><b>Bouton mis à jour (v6 : photos Leboncoin fiables, sans les annonces similaires)</b> : si vous aviez déjà le favori, supprimez-le et glissez celui-ci à la place.<br>Sur <b>MoteurImmo</b> : cliquez sur le favori dans la page de résultats, un bouton vert « + ImmoTrack » apparaît sur chaque annonce. Sur <b>Leboncoin</b> : cliquez sur le favori depuis l'annonce.</p>
       <p><a class="bm" href="${esc(bookmarkletHref())}" onclick="event.preventDefault();toast('Glissez ce bouton dans la barre de favoris')">🏡 ImmoTrack</a></p>
 
+      ${sciSettingsHtml()}
       <h4 class="sec">Valeurs par défaut des nouveaux biens</h4>
       <div class="form">
         <label class="f">Frais de notaire (%)<input type="number" step="any" value="${sDraft.notairePct}" oninput="sDraft.notairePct=Number(this.value)"></label>
@@ -2262,7 +2264,7 @@ function openStrategie(){
       <h4 class="sec">Critères précis (optionnel)</h4>
       <div class="form">
         <label class="f">Stratégie principale<select id="stStrat"><option value="">— pas encore décidée —</option>${STRATS.map(([k,t])=>`<option value="${k}" ${sStrat.strategie===k?'selected':''}>${t}</option>`).join('')}</select></label>
-        <label class="f">Budget max, coût total (€)<input id="stBudget" type="number" step="any" value="${v('budgetMax')}" placeholder="ex : 120000"></label>
+        <label class="f">Budget max, coût total (€) <a href="#" onclick="capSauverPuisStrat();return false" style="font-weight:400">calculer</a><input id="stBudget" type="number" step="any" value="${v('budgetMax')}" placeholder="ex : 120000"></label>
         <label class="f">Travaux max (€)<input id="stTravaux" type="number" step="any" value="${v('travauxMax')}"></label>
         <label class="f">Surface minimum (m²)<input id="stSurface" type="number" step="any" value="${v('surfaceMin')}"></label>
         <label class="f">DPE le moins bon accepté<select id="stDpe"><option value="">— indifférent —</option>${'ABCDEFG'.split('').map(l=>`<option ${sStrat.dpeMax===l?'selected':''}>${l}</option>`).join('')}</select></label>
@@ -2520,6 +2522,7 @@ function editOffre(bienId, offreId){
     </div>
     <div class="modal-foot">
       ${o?`<button class="btn danger" onclick="supprimerOffre()">Supprimer l'offre</button>`:''}
+      <button class="btn" onclick="lettreOffre()">Lettre d'offre (PDF)</button>
       <div class="spacer"></div>
       <button class="btn" onclick="openOffres()">Annuler</button>
       <button class="btn primary" onclick="enregistrerOffre()">Enregistrer</button>
@@ -2567,6 +2570,250 @@ function supprimerOffre(){
   const b = state.biens.find(x=>x.id===offreEdit?.bienId); if (!b) return;
   b.offres = (b.offres||[]).filter(x=>x.id!==offreEdit.offreId); b.updatedAt = new Date().toISOString();
   save(); renderList(); toast('Offre supprimée'); openOffres();
+}
+
+/* ============================================================
+   DOCUMENTS : lettre d'offre, dossier banque, capacité d'emprunt
+   ============================================================ */
+
+/* ---------- Nombres en toutes lettres (pour la lettre d'offre) ---------- */
+function enLettres(n){
+  n = Math.round(Number(n) || 0);
+  if (n === 0) return 'zéro';
+  const U = ['','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+  const D = ['','dix','vingt','trente','quarante','cinquante','soixante','soixante','quatre-vingt','quatre-vingt'];
+  const moinsDeCent = x => {
+    if (x < 20) return U[x];
+    const d = Math.floor(x/10), u = x%10;
+    if (d === 7 || d === 9) return D[d] + (d===7 && u===1 ? '-et-' : '-') + U[10+u];
+    if (d === 8) return u ? 'quatre-vingt-' + U[u] : 'quatre-vingts';
+    return D[d] + (u === 1 ? '-et-un' : u ? '-' + U[u] : '');
+  };
+  const moinsDeMille = x => {
+    const c = Math.floor(x/100), r = x%100;
+    let s = c === 0 ? '' : c === 1 ? 'cent' : U[c] + '-cent' + (r === 0 ? 's' : '');
+    if (r) s += (s ? '-' : '') + moinsDeCent(r);
+    return s;
+  };
+  const parts = [];
+  const millions = Math.floor(n/1e6), milliers = Math.floor((n%1e6)/1000), reste = n%1000;
+  if (millions) parts.push(millions === 1 ? 'un-million' : moinsDeMille(millions) + '-millions');
+  if (milliers) parts.push(milliers === 1 ? 'mille' : moinsDeMille(milliers).replace(/cents$/,'cent').replace(/vingts$/,'vingt') + '-mille');
+  if (reste) parts.push(moinsDeMille(reste));
+  return parts.join('-');
+}
+
+/* ---------- Identité des acheteurs (Paramètres) ---------- */
+function sci(){ return state.settings.sci || {}; }
+function sciSettingsHtml(){
+  const S = sDraft.sci || {};
+  const f = (k, label, ph='') => `<label class="f">${label}<input value="${esc(S[k]||'')}" placeholder="${esc(ph)}" oninput="sDraft.sci=sDraft.sci||{};sDraft.sci['${k}']=this.value"></label>`;
+  return `<h4 class="sec">Identité des acheteurs (lettres d'offre, dossier banque)</h4>
+  <div class="form">
+    ${f('nom','Nom de l\'acheteur', 'ex : SCI GD, ou vos deux noms')}
+    ${f('representant','Représentée par', 'ex : Enzo Drouot et Noé …, cogérants')}
+    ${f('adresse','Adresse', 'Siège de la SCI ou votre adresse')}
+    ${f('ville','Code postal et ville', 'ex : 51100 Reims')}
+    ${f('email','E-mail')}
+    ${f('tel','Téléphone')}
+    ${f('siren','SIREN (si la SCI est créée)')}
+  </div>`;
+}
+
+/* ---------- Ouverture d'un document imprimable (→ PDF) ---------- */
+function ouvrirDocument(titre, corps){
+  const w = window.open('', '_blank');
+  if (!w){ alert("Votre navigateur a bloqué l'ouverture du document. Autorisez les fenêtres pop-up pour ce site, puis réessayez."); return; }
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>${esc(titre)}</title>
+  <style>
+    body{font-family:Georgia,'Times New Roman',serif;color:#1d2320;max-width:780px;margin:0 auto;padding:40px 48px;font-size:14.5px;line-height:1.55}
+    h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:26px 0 8px;border-bottom:2px solid #1f6f54;padding-bottom:4px;color:#1f6f54}
+    table{width:100%;border-collapse:collapse;margin:6px 0}td,th{padding:6px 8px;border-bottom:1px solid #e2e5e0;text-align:left;vertical-align:top}
+    td.n,th.n{text-align:right;white-space:nowrap}tr.tot td{font-weight:bold;border-top:2px solid #1d2320}
+    .bar{position:sticky;top:0;background:#fff;padding:10px 0 14px;border-bottom:1px solid #e2e5e0;margin-bottom:24px;display:flex;gap:10px;align-items:center;font-family:-apple-system,Segoe UI,Roboto,sans-serif}
+    .bar button{background:#1f6f54;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+    .bar span{color:#6b736e;font-size:13px}
+    .muted{color:#6b736e}.photos{display:flex;gap:8px;margin:8px 0}.photos img{width:32%;height:150px;object-fit:cover;border-radius:6px}
+    .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.kpis div{border:1px solid #e2e5e0;border-radius:8px;padding:8px 10px}.kpis b{display:block;font-size:18px}
+    .sign{display:flex;justify-content:space-between;margin-top:50px}.sign div{width:45%}
+    [contenteditable]:hover{outline:1px dashed #c6ccc7}
+    @media print{.bar{display:none}body{padding:0}h2{break-after:avoid}table,.kpis{break-inside:avoid}}
+  </style></head><body>
+  <div class="bar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button><span>Vous pouvez cliquer dans le texte pour le modifier avant d'imprimer.</span></div>
+  <div contenteditable="true">${corps}</div></body></html>`);
+  w.document.close();
+}
+
+/* ---------- 1) Lettre d'offre d'achat ---------- */
+function lettreOffre(){
+  const g = id => document.getElementById(id)?.value.trim() ?? '';
+  const b = state.biens.find(x=>x.id===g('ofBien'));
+  const prix = Number(g('ofPrix'));
+  if (!b || !prix){ alert("Choisissez l'appartement et indiquez le prix proposé."); return; }
+  const S = sci(), c = calc(b);
+  const conds = [...document.querySelectorAll('.ofCond:checked')].map(i=>i.value);
+  const dateFr = d => d ? new Date(d).toLocaleDateString('fr-FR', { day:'numeric', month:'long', year:'numeric' }) : '…';
+  const emprunt = Math.max(0, prix + prix*n(b.fraisNotairePct)/100 + c.travaux + c.imprevus - n(b.apport));
+  const condTxt = conds.filter(x=>!/ferme/i.test(x)).map(x => /prêt/i.test(x)
+      ? `<li>Obtention d'un ou plusieurs prêts immobiliers d'un montant maximum de <b>${eur(Math.ceil(emprunt/1000)*1000)}</b>, sur une durée de ${n(b.dureeAns)||20} ans, à un taux nominal maximum de ${String(Math.max(n(b.taux)+0.5, 0)).replace('.',',')} % hors assurance.</li>`
+      : /diagnostic/i.test(x) ? `<li>Remise de l'ensemble des diagnostics techniques obligatoires, ne révélant pas d'anomalie majeure non signalée à ce jour.</li>`
+      : /visite/i.test(x) ? `<li>Réalisation d'une contre-visite du bien, accompagnée le cas échéant d'un artisan.</li>` : `<li>${esc(x)}</li>`).join('');
+  const ferme = conds.some(x=>/ferme/i.test(x)) && !condTxt;
+  const acheteur = S.nom || '<span class="muted">[Nom de l\'acheteur — à compléter dans Paramètres]</span>';
+  const corps = `
+  <p><b>${esc(S.nom||'')}</b>${S.representant?`<br>Représentée par ${esc(S.representant)}`:''}${S.adresse?`<br>${esc(S.adresse)}`:''}${S.ville?`<br>${esc(S.ville)}`:''}${S.tel?`<br>Tél. : ${esc(S.tel)}`:''}${S.email?`<br>${esc(S.email)}`:''}</p>
+  <p style="text-align:right">${esc(g('ofContact') || b.contact || 'À l\'attention de l\'agence / du vendeur')}<br><br>Fait à ${esc((S.ville||'').replace(/^\d{5}\s*/,'') || '…')}, le ${dateFr(g('ofDate'))}</p>
+  <p><b>Objet : Offre d'achat — ${esc(b.titre || b.type || 'bien immobilier')}${b.ville?`, ${esc(b.ville)}`:''}</b>${b.lien?`<br><span class="muted">Annonce : ${esc(b.lien)}</span>`:''}</p>
+  <p>Madame, Monsieur,</p>
+  <p>Suite à notre visite, ${acheteur} ${S.representant?`, représentée par ${esc(S.representant)},`:''} a le plaisir de vous faire part d'une offre d'achat pour le bien suivant :</p>
+  <ul><li>${esc(b.type||'Bien')}${b.surface?` de ${b.surface} m²`:''}${b.pieces?`, ${b.pieces} pièce${b.pieces>1?'s':''}`:''}</li>
+  <li>Situé : ${esc([b.adresse, b.ville].filter(Boolean).join(', ') || '…')}</li>
+  ${b.prixAffiche?`<li>Prix de présentation : ${eur(b.prixAffiche)}</li>`:''}</ul>
+  <p>Nous proposons d'acquérir ce bien au prix de <b>${eur(prix)}</b> (${enLettres(prix)} euros), frais d'agence inclus, hors frais de notaire.</p>
+  ${condTxt ? `<p>Cette offre est faite sous les conditions suspensives suivantes :</p><ul>${condTxt}</ul>` : ferme ? `<p>Cette offre est ferme et faite sans condition suspensive d'obtention de prêt.</p>` : ''}
+  <p>Cette offre est valable jusqu'au <b>${dateFr(g('ofValid'))}</b> inclus. Passé ce délai, et sans acceptation écrite de votre part, elle sera considérée comme caduque.</p>
+  <p>En cas d'acceptation, nous souhaitons que le compromis de vente soit signé dans les meilleurs délais${b.contact?'':''}, chez le notaire de notre choix ou en concours avec celui du vendeur.</p>
+  <p>Nous vous prions d'agréer, Madame, Monsieur, l'expression de nos salutations distinguées.</p>
+  <div class="sign"><div><b>L'acheteur</b><br>${acheteur}<br><br><br><span class="muted">Signature</span></div>
+  <div><b>Bon pour acceptation, le vendeur</b><br>Date :<br><br><br><span class="muted">Signature précédée de « Bon pour acceptation »</span></div></div>
+  <p class="muted" style="margin-top:40px;font-size:12px">Modèle indicatif. Une offre acceptée engage les deux parties : relisez-la attentivement, et faites-vous conseiller par votre notaire en cas de doute.</p>`;
+  ouvrirDocument(`Offre d'achat — ${b.titre||''}`, corps);
+}
+
+/* ---------- 3) Capacité d'emprunt ---------- */
+const CAP_DEF = { emprunteurs: [{ nom:'Enzo', revenus:'', credits:'', loyersActuels:'' }, { nom:'Noé', revenus:'', credits:'', loyersActuels:'' }],
+  apport: '', taux: 3.5, duree: 25, assurance: 0.3, endettement: 35, loyerFutur: '', notaire: 8 };
+let capDraft = null;
+function capCalc(C){
+  const rev = C.emprunteurs.reduce((s,e)=>s + n(e.revenus) + n(e.loyersActuels)*0.7, 0) + n(C.loyerFutur)*0.7;
+  const charges = C.emprunteurs.reduce((s,e)=>s + n(e.credits), 0);
+  const mensMax = Math.max(0, rev * n(C.endettement)/100 - charges);
+  const r = n(C.taux)/100/12, N = n(C.duree)*12, ass = n(C.assurance)/100/12;
+  // mensualité = capital × (r/(1-(1+r)^-N) + assurance mensuelle)
+  const k = (N ? (r ? r/(1-Math.pow(1+r,-N)) : 1/N) : 0) + ass;
+  const capacite = k ? mensMax / k : 0;
+  const budget = capacite + n(C.apport);
+  const prixMax = budget / (1 + n(C.notaire)/100);
+  return { rev, charges, mensMax, capacite, budget, prixMax, tauxActuel: rev ? charges/rev*100 : 0 };
+}
+function openCapacite(){
+  draft = null;
+  capDraft = capDraft || structuredClone(Object.assign({}, CAP_DEF, state.settings.capacite || {}));
+  renderCapacite();
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+}
+function renderCapacite(){
+  const C = capDraft;
+  const inp = (path, label, ph='') => `<label class="f">${label}<input type="number" step="any" value="${esc(path.split('.').reduce((o,k)=>o?.[k], C) ?? '')}" placeholder="${esc(ph)}" oninput="setPath(capDraft,'${path}',this.value===''?'':Number(this.value));capMaj()"></label>`;
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Capacité d'emprunt</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
+  <div class="modal-body">
+    <p class="hint" style="margin-top:0">Estime combien la banque peut vous prêter, selon la règle actuelle : mensualités de tous vos crédits (assurance comprise) ≤ 35 % de vos revenus, durée max 25 ans. Les loyers sont comptés à 70 %, comme le font les banques.</p>
+    <h4 class="sec">Emprunteurs</h4>
+    ${C.emprunteurs.map((e,i)=>`<div class="form" style="margin-bottom:10px">
+      <label class="f">Nom ${C.emprunteurs.length>1?`<a href="#" style="font-weight:400;color:var(--muted)" onclick="capDraft.emprunteurs.splice(${i},1);renderCapacite();return false">retirer</a>`:''}<input value="${esc(e.nom)}" oninput="capDraft.emprunteurs[${i}].nom=this.value"></label>
+      ${inp(`emprunteurs.${i}.revenus`,'Revenus nets mensuels (€)','ex : 1600')}
+      ${inp(`emprunteurs.${i}.credits`,'Crédits en cours (€/mois)','0')}
+      ${inp(`emprunteurs.${i}.loyersActuels`,'Loyers déjà perçus (€/mois)','0')}
+    </div>`).join('')}
+    <button class="btn sm" onclick="capDraft.emprunteurs.push({nom:'',revenus:'',credits:'',loyersActuels:''});renderCapacite()">+ Ajouter un emprunteur</button>
+    <h4 class="sec">Le projet</h4>
+    <div class="form">
+      ${inp('apport','Apport total (€)','ex : 10000')}
+      ${inp('loyerFutur','Loyer attendu du bien acheté (€/mois)','compté à 70 %')}
+      ${inp('taux','Taux du crédit (%)')}
+      ${inp('duree','Durée (ans, max 25)')}
+      ${inp('assurance','Assurance emprunteur (% par an)')}
+      ${inp('notaire','Frais de notaire (%)')}
+      ${inp('endettement','Taux d\'endettement max (%)')}
+    </div>
+    <div id="capRes"></div>
+  </div>
+  <div class="modal-foot"><div class="spacer"></div><button class="btn" onclick="capSauver(false)">Enregistrer</button><button class="btn primary" onclick="capSauver(true)">Utiliser comme budget max de la Stratégie</button></div>`;
+  capMaj();
+}
+function capMaj(){
+  const el = document.getElementById('capRes'); if (!el) return;
+  const R = capCalc(capDraft);
+  if (!R.rev){ el.innerHTML = `<div class="result-box">Indiquez au moins vos revenus nets mensuels pour voir le résultat.</div>`; return; }
+  el.innerHTML = `<div class="result-box" style="margin-top:14px">
+    <div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+      <div>Mensualité max<b style="display:block;font-size:20px">${eur(R.mensMax)}</b></div>
+      <div>Vous pouvez emprunter<b style="display:block;font-size:20px">${eur(R.capacite)}</b></div>
+      <div>Budget total (avec apport)<b style="display:block;font-size:20px">${eur(R.budget)}</b></div>
+      <div>Prix du bien max (hors notaire)<b style="display:block;font-size:20px">${eur(R.prixMax)}</b></div>
+    </div>
+    <div class="hint" style="margin:10px 0 0">Revenus pris en compte : ${eur(R.rev)}/mois · crédits en cours : ${eur(R.charges)}/mois (${pct(R.tauxActuel)} d'endettement actuel). Le budget total doit couvrir le prix, les frais de notaire et les travaux.</div>
+  </div>
+  <p class="hint">Estimation indicative : chaque banque a ses propres critères (reste à vivre, stabilité des revenus, apport exigé pour les frais…). Pour une SCI, la banque regarde les revenus personnels des associés.</p>`;
+}
+function capSauverPuisStrat(){ if (stratEdited && !confirm('Quitter la stratégie sans enregistrer vos modifications ?')) return; stratEdited = false; openCapacite(); }
+function capSauver(versStrategie){
+  state.settings.capacite = structuredClone(capDraft);
+  if (versStrategie){
+    const R = capCalc(capDraft);
+    state.settings.strategie = Object.assign({}, state.settings.strategie || {}, { budgetMax: Math.floor(R.budget/1000)*1000, majLe: new Date().toISOString() });
+  }
+  state.settingsUpdatedAt = new Date().toISOString();
+  save(); renderList();
+  toast(versStrategie ? `Budget max de la Stratégie : ${eur(Math.floor(capCalc(capDraft).budget/1000)*1000)}` : 'Capacité d\'emprunt enregistrée');
+}
+
+/* ---------- 2) Dossier pour la banque ---------- */
+function dossierBanque(){
+  if (!draft) return;
+  const b = draft, c = calc(b), S = sci(), f = fisc(b).loc, st = strat();
+  const cap = state.settings.capacite ? capCalc(state.settings.capacite) : null;
+  const ligne = (l, v, cls='') => `<tr class="${cls}"><td>${l}</td><td class="n">${v}</td></tr>`;
+  const photos = photosOf(b).slice(0,3);
+  const empr = (state.settings.capacite?.emprunteurs || []).filter(e => e.nom || e.revenus);
+  const corps = `
+  <h1>Dossier de financement</h1>
+  <p class="muted">${esc(b.titre||'Projet immobilier')}${b.ville?' · '+esc(b.ville):''} — ${new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</p>
+
+  <h2>1. Les emprunteurs</h2>
+  <p><b>${esc(S.nom || '[Nom de l\'acheteur — à compléter dans Paramètres]')}</b>${S.siren?` · SIREN ${esc(S.siren)}`:''}${S.representant?`<br>Représentée par ${esc(S.representant)}`:''}${S.adresse||S.ville?`<br>${esc([S.adresse,S.ville].filter(Boolean).join(', '))}`:''}${S.tel||S.email?`<br>${esc([S.tel,S.email].filter(Boolean).join(' · '))}`:''}</p>
+  ${empr.length ? `<table><tr><th>Associé</th><th class="n">Revenus nets / mois</th><th class="n">Crédits en cours</th><th class="n">Loyers perçus</th></tr>
+    ${empr.map(e=>`<tr><td>${esc(e.nom)}</td><td class="n">${eur(n(e.revenus)||null)}</td><td class="n">${eur(n(e.credits))}</td><td class="n">${eur(n(e.loyersActuels))}</td></tr>`).join('')}</table>` : ''}
+
+  <h2>2. Le bien</h2>
+  ${photos.length?`<div class="photos">${photos.map(u=>`<img src="${esc(u)}" alt="">`).join('')}</div>`:''}
+  <table>
+    ${ligne('Type', esc(b.type||'—'))}${ligne('Adresse', esc([b.adresse,b.ville].filter(Boolean).join(', ')||'—'))}
+    ${ligne('Surface / pièces', `${b.surface?b.surface+' m²':'—'}${b.pieces?' · '+b.pieces+' pièces':''}`)}
+    ${ligne('DPE', b.dpe || 'non renseigné')}
+    ${ligne('Prix au m²', eur(c.prixM2))}
+    ${prixMarche(b)?ligne('Prix du marché local (ventes réelles)', `${eur(prixMarche(b))}/m² (${ecartMarche(b)>=0?'+':''}${pct(ecartMarche(b))})`):''}
+  </table>
+  ${b.renoDescription?`<p><b>Travaux prévus :</b> ${esc(b.renoDescription)}</p>`:''}
+  ${(b.travaux||[]).length?`<table><tr><th>Poste de travaux</th><th class="n">Montant</th></tr>${b.travaux.map(t=>ligne(esc(t.poste||''), eur(t.cout||null))).join('')}</table>`:''}
+
+  <h2>3. Plan de financement</h2>
+  <table><tr><th>Besoins</th><th class="n">Montant</th></tr>
+    ${ligne('Prix d\'acquisition', eur(c.prixAchat))}
+    ${ligne(`Frais de notaire (${String(n(b.fraisNotairePct)).replace('.',',')} %)`, eur(c.notaire))}
+    ${n(b.fraisAgence)?ligne('Frais d\'agence', eur(n(b.fraisAgence))):''}
+    ${c.travaux?ligne('Travaux', eur(c.travaux)):''}${c.imprevus?ligne('Provision pour imprévus', eur(c.imprevus)):''}
+    ${n(b.fraisDivers)?ligne('Autres frais', eur(n(b.fraisDivers))):''}
+    ${ligne('Coût total du projet', eur(c.coutTotal), 'tot')}
+  </table>
+  <table><tr><th>Ressources</th><th class="n">Montant</th></tr>
+    ${ligne('Apport personnel', eur(n(b.apport)))}
+    ${ligne(`Prêt sollicité (${n(b.dureeAns)} ans, ${String(n(b.taux)).replace('.',',')} %)`, eur(c.emprunt))}
+    ${ligne('Total', eur(n(b.apport) + c.emprunt), 'tot')}
+  </table>
+  <p>Mensualité estimée (hors assurance) : <b>${eur(c.mensualite)}</b></p>
+
+  <h2>4. Rentabilité locative</h2>
+  ${n(b.loyer) ? `<div class="kpis">
+    <div>Loyer mensuel<b>${eur(n(b.loyer))}</b></div><div>Rendement brut<b>${pct(c.rendBrut)}</b></div><div>Rendement net<b>${pct(c.rendNet)}</b></div>
+    <div>Mensualité du prêt<b>${eur(c.mensualite)}</b></div><div>Cash-flow mensuel<b>${eur(c.cashflow)}</b></div><div>Cash-flow après impôt<b>${f?eur(f.cfNet):'—'}</b></div></div>
+  <table>${ligne('Loyers annuels (après vacance locative)', eur(c.loyersEncaisses))}${ligne('Charges, taxe foncière, assurance, gestion', eur(c.chargesLoc))}${ligne('Revenu net annuel avant crédit', eur(c.loyersEncaisses - c.chargesLoc), 'tot')}</table>
+  <p class="muted">Le loyer couvre ${c.mensualite ? pct(n(b.loyer)/c.mensualite*100) : '—'} de la mensualité du prêt.</p>`
+  : `<p class="muted">Loyer non renseigné.</p>`}
+  ${cap ? `<h2>5. Capacité d'emprunt</h2><table>${ligne('Revenus pris en compte (loyers à 70 %)', eur(cap.rev)+' / mois')}${ligne('Mensualité maximale (35 %)', eur(cap.mensMax))}${ligne('Capacité d\'emprunt estimée', eur(cap.capacite))}${ligne('Prêt sollicité pour ce projet', eur(c.emprunt), 'tot')}</table>` : ''}
+  ${st.texte ? `<h2>${cap?'6':'5'}. Notre stratégie</h2><p>${esc(st.texte).replace(/\n/g,'<br>')}</p>` : ''}
+  <p class="muted" style="margin-top:40px;font-size:12px">Document préparé avec ImmoTrack. Chiffres prévisionnels, à confirmer par les devis, le bail et l'offre de prêt.</p>`;
+  ouvrirDocument(`Dossier banque — ${b.titre||''}`, corps);
 }
 
 /* ---------- init ---------- */

@@ -17,6 +17,9 @@ Outil simple pour suivre les biens immobiliers qu'on repère, pour de la **locat
 - **Prix du marché** : comparaison automatique avec les **ventes réelles** du quartier (DVF, data.gouv.fr), autour du bien ou dans la commune.
 - **Suivi après achat** : devis et factures du chantier par rapport au budget, locataire et loyers encaissés, marge réelle à la revente.
 - **Synchronisation automatique** entre vous deux via GitHub.
+- **Offres** : suivi des offres faites sur les biens visités, et **lettre d'offre d'achat** prête à imprimer ou à enregistrer en PDF.
+- **Dossier banque** : depuis la fiche d'un bien, un dossier de financement en PDF (emprunteurs, bien, plan de financement, rentabilité, capacité d'emprunt, stratégie).
+- **Capacité d'emprunt** (Menu) : estimation selon la règle des 35 % d'endettement, avec les loyers comptés à 70 %.
 - Export JSON et CSV (Excel).
 
 ## Partage en temps réel
