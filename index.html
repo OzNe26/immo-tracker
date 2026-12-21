@@ -244,6 +244,8 @@ label.f{position:relative}
     <div class="menu-list" role="menu">
       <button role="menuitem" id="btnRdt" onclick="openRendement()">Simulateur de rendement</button>
       <button role="menuitem" onclick="openCapacite()">Capacité d'emprunt</button>
+      <button role="menuitem" onclick="openIRL()">Révision de loyer (IRL)</button>
+      <button role="menuitem" onclick="openAVL()">Acheter ou louer ?</button>
     </div>
   </div>
   <button class="btn ghost" id="btnOffres" onclick="openOffres()" title="Suivi des offres">Offres</button>
@@ -3070,6 +3072,182 @@ function rdtVersFiche(){
   Object.assign(draft, b, { id: draft.id, createdAt: draft.createdAt, _isNew: true });
   editTab = 'infos'; renderEditor();
   toast('Fiche pré-remplie : ajoutez un titre et la ville, puis Enregistrer');
+}
+
+/* ---------- Révision de loyer (IRL) ---------- */
+// Valeurs INSEE (référence 100 au T4 1998). Prochaine publication : T4 2026 le 15 janvier 2027.
+const IRL = {
+  metro: { '2022-T1':133.93,'2022-T2':135.84,'2022-T3':136.27,'2022-T4':137.26,'2023-T1':138.61,'2023-T2':140.59,'2023-T3':141.03,'2023-T4':142.06,
+           '2024-T1':143.46,'2024-T2':145.17,'2024-T3':144.51,'2024-T4':144.64,'2025-T1':145.47,'2025-T2':146.68,'2025-T3':145.77,'2025-T4':145.78,
+           '2026-T1':146.60,'2026-T2':148.37,'2026-T3':148.06 },
+  corse: { '2025-T2':144.56,'2025-T3':141.58,'2025-T4':141.59,'2026-T1':142.38,'2026-T2':146.22,'2026-T3':143.80 },
+  dom:   { '2024-T3':141.74,'2024-T4':141.86,'2025-T1':142.67,'2025-T2':145.27,'2025-T3':142.97,'2025-T4':142.98,'2026-T1':143.78,'2026-T2':146.94,'2026-T3':145.21 }
+};
+const trimLabel = k => { const [a,t] = k.split('-'); return `${t.replace('T','')}${t==='T1'?'er':'e'} trimestre ${a}`; };
+let irl = null;
+function openIRL(){
+  draft = null;
+  const zone = irl?.zone || 'metro', cles = Object.keys(IRL[zone]);
+  const dernier = cles[cles.length-1], [a,t] = dernier.split('-');
+  irl = irl || { zone, loyer:'', ancien: `${a-1}-${t}`, nouveau: dernier, ancienVal:'', nouveauVal:'', dpe:'', locataire:'', adresse:'', dateEffet:'' };
+  const opts = sel => `${Object.keys(IRL[irl.zone]).reverse().map(k=>`<option value="${k}" ${sel===k?'selected':''}>${trimLabel(k)} : ${String(IRL[irl.zone][k]).replace('.',',')}</option>`).join('')}<option value="autre" ${sel==='autre'?'selected':''}>Autre (saisir la valeur)</option>`;
+  const biensLoues = state.biens.filter(b => !b.deleted && ['achete'].includes(b.statut));
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Révision de loyer (IRL)</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
+  <div class="modal-body">
+    <p class="hint" style="margin-top:0">Chaque année, à la date prévue dans le bail, le loyer peut être augmenté au maximum de la hausse de l'indice de référence des loyers (IRL) publié par l'INSEE.</p>
+    <div class="form">
+      ${biensLoues.length?`<label class="f">Bien concerné (facultatif)<select onchange="irlBien(this.value)"><option value="">—</option>${biensLoues.map(b=>`<option value="${b.id}">${esc(b.titre||b.ville||'Bien')}</option>`).join('')}</select></label>`:''}
+      <label class="f">Loyer actuel hors charges (€/mois)<input type="number" step="any" id="irlLoyer" value="${esc(irl.loyer)}" placeholder="ex : 550" oninput="irl.loyer=this.value;irlMaj()"></label>
+      <label class="f">Localisation<select onchange="irl.zone=this.value;irl.ancien='autre';irl.nouveau=Object.keys(IRL[this.value]).pop();openIRL()">
+        <option value="metro" ${irl.zone==='metro'?'selected':''}>France métropolitaine</option><option value="corse" ${irl.zone==='corse'?'selected':''}>Corse</option><option value="dom" ${irl.zone==='dom'?'selected':''}>Outre-mer (DOM)</option></select></label>
+      <label class="f">Classe DPE du logement<select onchange="irl.dpe=this.value;irlMaj()"><option value="">Non renseignée</option>${'ABCDEFG'.split('').map(l=>`<option ${irl.dpe===l?'selected':''}>${l}</option>`).join('')}</select></label>
+      <label class="f">Indice de référence (celui du bail ou de la dernière révision)<select onchange="irl.ancien=this.value;openIRL()">${opts(irl.ancien)}</select></label>
+      ${irl.ancien==='autre'?`<label class="f">Valeur de l'indice de référence<input type="number" step="0.01" value="${esc(irl.ancienVal)}" oninput="irl.ancienVal=this.value;irlMaj()"></label>`:''}
+      <label class="f">Nouvel indice (même trimestre, un an plus tard)<select onchange="irl.nouveau=this.value;openIRL()">${opts(irl.nouveau)}</select></label>
+      ${irl.nouveau==='autre'?`<label class="f">Valeur du nouvel indice<input type="number" step="0.01" value="${esc(irl.nouveauVal)}" oninput="irl.nouveauVal=this.value;irlMaj()"></label>`:''}
+    </div>
+    <div id="irlRes"></div>
+    <details class="rdt-adv"><summary>Lettre de révision au locataire</summary>
+      <div class="form" style="margin-top:10px">
+        <label class="f">Nom du locataire<input value="${esc(irl.locataire)}" oninput="irl.locataire=this.value"></label>
+        <label class="f">Adresse du logement<input value="${esc(irl.adresse)}" oninput="irl.adresse=this.value"></label>
+        <label class="f">Date d'effet de la révision<input type="date" value="${esc(irl.dateEffet)}" oninput="irl.dateEffet=this.value"></label>
+      </div>
+      <button class="btn" style="margin-top:10px" onclick="irlLettre()">Générer la lettre (PDF)</button>
+    </details>
+    <p class="hint">Valeurs INSEE jusqu'au 3e trimestre 2026. Le prochain indice (4e trimestre 2026) sort le 15 janvier 2027 : en attendant, choisissez « Autre » pour saisir une valeur.</p>
+  </div>
+  <div class="modal-foot"><button class="btn" onclick="irl=null;openIRL()">Réinitialiser</button><div class="spacer"></div><button class="btn" onclick="closeEditor(true)">Fermer</button></div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+  irlMaj();
+}
+function irlBien(id){
+  const b = state.biens.find(x => x.id === id); if (!b) return;
+  irl.loyer = b.loyer || irl.loyer; irl.dpe = b.dpe || irl.dpe; irl.adresse = [b.adresse, b.ville].filter(Boolean).join(', ') || irl.adresse;
+  openIRL();
+}
+function irlCalc(){
+  const v = (k, val) => k === 'autre' ? n(val) : IRL[irl.zone][k];
+  const ia = v(irl.ancien, irl.ancienVal), ib = v(irl.nouveau, irl.nouveauVal), L = n(irl.loyer);
+  return { ia, ib, L, nouveau: ia && ib && L ? Math.round(L * ib / ia * 100)/100 : null, bloque: ['F','G'].includes(irl.dpe) };
+}
+function irlMaj(){
+  const el = document.getElementById('irlRes'); if (!el) return;
+  const c = irlCalc();
+  if (!c.nouveau){ el.innerHTML = `<div class="result-box" style="margin-top:14px">Indiquez le loyer actuel et les deux indices.</div>`; return; }
+  const hausse = c.nouveau - c.L, f2 = x => String(x).replace('.',',');
+  el.innerHTML = c.bloque
+    ? `<div class="result-box" style="margin-top:14px;border-color:#b42c2c"><b style="color:#b42c2c">Révision interdite.</b> Depuis août 2022, le loyer d'un logement classé F ou G ne peut plus être augmenté. Le loyer reste à <b>${eur(c.L)}</b>.</div>`
+    : `<div class="rdt-head" style="margin-top:14px"><div><span>Nouveau loyer maximum</span><b>${c.nouveau.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} €</b></div><div><span>Hausse</span><b>+${hausse.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})} €/mois (${pct((c.ib/c.ia-1)*100)})</b></div></div>
+       <p class="hint">Calcul : ${f2(c.L)} € × ${f2(c.ib)} ÷ ${f2(c.ia)} = ${f2(c.nouveau)} €. Soit +${eur(hausse*12)} par an. ${c.ib < c.ia ? 'L\'indice a baissé : le loyer ne doit pas baisser pour autant si le bail ne le prévoit pas, mais il ne peut pas augmenter.' : ''}</p>
+       <p class="hint">Rappels : la révision n'est possible que si le bail contient une clause de révision. Si vous oubliez de la demander, elle ne peut pas être rattrapée au-delà d'un an et ne s'applique qu'à partir de votre demande.</p>`;
+}
+function irlLettre(){
+  const c = irlCalc(); if (!c.nouveau || c.bloque){ toast(c.bloque ? 'Révision interdite pour un logement F ou G' : 'Complétez le calcul d\'abord'); return; }
+  const S = sci(), f2 = x => x.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const lbl = k => k === 'autre' ? 'indice saisi' : trimLabel(k);
+  const effet = irl.dateEffet ? new Date(irl.dateEffet).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}) : '____________';
+  ouvrirDocument('Révision du loyer', `
+    <p>${esc(S.nom||'')}${S.representant?`<br>représentée par ${esc(S.representant)}`:''}<br>${esc(S.adresse||'')}<br>${esc(S.ville||'')}</p>
+    <p style="text-align:right">${esc(irl.locataire||'Madame, Monsieur')}<br>${esc(irl.adresse||'')}</p>
+    <p style="text-align:right">${S.ville?esc(S.ville.replace(/^\d+\s*/,''))+', le':'Le'} ${new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}</p>
+    <p><b>Objet : révision annuelle du loyer</b></p>
+    <p>${esc(irl.locataire?'Madame, Monsieur '+irl.locataire:'Madame, Monsieur')},</p>
+    <p>Conformément à la clause de révision prévue dans votre bail et à l'article 17-1 de la loi du 6 juillet 1989, je vous informe de la révision annuelle de votre loyer${irl.adresse?` pour le logement situé ${esc(irl.adresse)}`:''}.</p>
+    <p>Le calcul se fonde sur l'indice de référence des loyers publié par l'INSEE :<br>
+    – indice de référence (${lbl(irl.ancien)}) : ${String(c.ia).replace('.',',')}<br>
+    – nouvel indice (${lbl(irl.nouveau)}) : ${String(c.ib).replace('.',',')}</p>
+    <p>Loyer actuel hors charges : ${f2(c.L)} €<br>
+    Nouveau loyer : ${f2(c.L)} € × ${String(c.ib).replace('.',',')} ÷ ${String(c.ia).replace('.',',')} = <b>${f2(c.nouveau)} €</b> hors charges par mois.</p>
+    <p>Ce nouveau montant s'appliquera à compter du <b>${effet}</b>. Les provisions pour charges restent inchangées.</p>
+    <p>Je vous prie d'agréer, ${irl.locataire?'Madame, Monsieur':'Madame, Monsieur'}, l'expression de mes salutations distinguées.</p>
+    <p style="margin-top:40px">${esc(S.representant||S.nom||'')}</p>`);
+}
+
+/* ---------- Acheter ou louer ? ---------- */
+const AVL_DEF = { prix:'', notaire:8, apport:'', duree:20, taux:3.5, assurance:0.3, detention:10, taxeFonciere:'', copro:'', entretien:'', varPrix:1, epargne:3, agence:5, loyer:'', varLoyer:1.5 };
+let avl = null;
+function avlCalc(A, varPrixForce, detForce){
+  const D = Math.max(1, Math.round(detForce ?? n(A.detention))), g = (varPrixForce ?? n(A.varPrix))/100, re = n(A.epargne)/100;
+  const prix = n(A.prix), notaire = prix*n(A.notaire)/100, apport = Math.min(n(A.apport), prix+notaire), emprunt = Math.max(0, prix+notaire-apport);
+  const r = n(A.taux)/100/12, N = Math.max(1, n(A.duree)*12);
+  const mens = emprunt ? (r ? emprunt*r/(1-Math.pow(1+r,-N)) : emprunt/N) : 0, assAn = emprunt*n(A.assurance)/100;
+  let crd = emprunt, port = apport, interetsTot = 0, assTot = 0, chargesTot = 0, loyersTot = 0, gains = 0;
+  for (let y = 1; y <= D; y++){
+    let it = 0, rembourse = 0;
+    for (let m = 0; m < 12; m++){ if ((y-1)*12+m >= N || crd <= 0.01) break; const i = crd*r; it += i; rembourse += mens; crd -= mens - i; }
+    crd = Math.max(0, crd);
+    const ass = rembourse ? assAn : 0, idxP = Math.pow(1+g, y-1);
+    const charges = (n(A.taxeFonciere) + n(A.copro) + n(A.entretien)) * idxP;
+    const sortieAchat = rembourse + ass + charges;
+    const loyer = n(A.loyer)*12*Math.pow(1+n(A.varLoyer)/100, y-1);
+    const g1 = port*re; gains += g1;
+    port = port + g1 + (sortieAchat - loyer);     // le locataire place ce que l'acheteur dépense en plus (ou puise dedans)
+    interetsTot += it; assTot += ass; chargesTot += charges; loyersTot += loyer;
+  }
+  const valeur = prix*Math.pow(1+g, D), agence = valeur*n(A.agence)/100;
+  const netRevente = valeur - agence - crd;
+  const coutAchat = notaire + interetsTot + assTot + chargesTot + agence - (valeur - prix);
+  const coutLoc = loyersTot - gains;
+  return { D, notaire, apport, emprunt, mens, assAn, interetsTot, assTot, chargesTot, valeur, agence, crd, netRevente, loyersTot, gains, coutAchat, coutLoc, avantage: coutLoc - coutAchat };
+}
+function openAVL(){
+  draft = null; avl = avl || { ...AVL_DEF, notaire: state.settings.notairePct ?? 8 };
+  const f = (k, label, ph='') => `<label class="f">${label}<input type="number" step="any" value="${esc(avl[k] ?? '')}" placeholder="${esc(ph)}" oninput="avl['${k}']=this.value===''?'':Number(this.value);avlMaj()"></label>`;
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Acheter ou louer ?</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
+  <div class="modal-body"><div class="rdt-layout"><div>
+    <p class="hint" style="margin-top:0">Pour un logement à habiter : vaut-il mieux l'acheter, ou louer l'équivalent et placer l'argent ?</p>
+    <h4 class="sec">Achat</h4>
+    <div class="form">${f('prix','Prix d\'achat (€)','ex : 180000')}${f('notaire','Frais de notaire (%)')}${f('apport','Apport (€)','0')}${f('duree','Durée du prêt (ans)')}${f('taux','Taux du prêt (%)')}${f('assurance','Assurance emprunteur (%/an)')}</div>
+    <h4 class="sec">Coûts du propriétaire</h4>
+    <div class="form">${f('taxeFonciere','Taxe foncière (€/an)','ex : 900')}${f('copro','Charges de copropriété non récupérables (€/an)','0')}${f('entretien','Travaux et entretien (€/an)','ex : 800')}</div>
+    <h4 class="sec">Location équivalente</h4>
+    <div class="form">${f('loyer','Loyer mensuel hors charges (€)','ex : 750')}${f('varLoyer','Hausse des loyers (%/an)')}</div>
+    <h4 class="sec">Hypothèses</h4>
+    <div class="form">${f('detention','Durée de détention (ans)')}${f('varPrix','Évolution des prix immobiliers (%/an)')}${f('epargne','Rendement de l\'épargne placée (%/an)')}${f('agence','Frais d\'agence à la revente (%)')}</div>
+  </div><div id="avlRes"></div></div></div>
+  <div class="modal-foot"><button class="btn" onclick="avl=null;openAVL()">Réinitialiser</button><div class="spacer"></div><button class="btn" onclick="closeEditor(true)">Fermer</button></div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+  avlMaj();
+}
+function avlMaj(){
+  const el = document.getElementById('avlRes'); if (!el) return;
+  if (!n(avl.prix) || !n(avl.loyer)){ el.innerHTML = `<div class="result-box">Indiquez au moins le prix d'achat et le loyer équivalent.</div>`; return; }
+  const S = avlCalc(avl), gagne = S.avantage >= 0;
+  let pivot = null; for (let d = 1; d <= 30; d++){ if (avlCalc(avl, null, d).avantage >= 0){ pivot = d; break; } }
+  const vars = [-2,-1,0,1,2,3], durs = [3,5,10,15,20,25];
+  const grid = durs.map(d => vars.map(v => avlCalc(avl, v, d).avantage)), amax = Math.max(1, ...grid.flat().map(Math.abs));
+  const cell = (g, d, v) => { const a = Math.min(1, Math.abs(g)/amax), neutre = Math.abs(g) < 2000;
+    const bg = neutre ? '#eef0ec' : g > 0 ? `rgba(31,122,63,${0.12+0.6*a})` : `rgba(60,90,170,${0.12+0.6*a})`;
+    const sel = d === S.D && v === n(avl.varPrix);
+    return `<td title="${d} ans, prix ${v>=0?'+':''}${v} %/an : ${g>=0?'achat':'location'} plus avantageux de ${eur(Math.abs(g))}" style="background:${bg};${sel?'outline:2px solid #1d2320;outline-offset:-2px;':''}color:${a>0.55&&!neutre?'#fff':'#1d2320'}">${g>=0?'+':'−'}${Math.round(Math.abs(g)/1000)} k€</td>`; };
+  const ligne = (l, v, cls='') => `<tr><td>${l}</td><td class="num ${cls}">${v}</td></tr>`;
+  el.innerHTML = `
+    <div class="rdt-head" style="${gagne?'':'background:#3c5aaa'}">
+      <div><span>Sur ${S.D} ans, le plus avantageux</span><b>${gagne?'Acheter':'Louer'}</b></div>
+      <div><span>${gagne?'Économie par rapport à la location':'Économie par rapport à l\'achat'}</span><b>${eur(Math.abs(S.avantage))}</b></div>
+      <div><span>Mensualité du crédit</span><b>${eur(S.mens + S.assAn/12)}</b></div>
+      <div><span>L'achat devient rentable à partir de</span><b>${pivot ? pivot + (pivot>1?' ans':' an') : 'plus de 30 ans'}</b></div>
+    </div>
+    <div class="rdt-kpis" style="grid-template-columns:1fr 1fr">
+      <div>Coût net de l'achat sur ${S.D} ans<b>${eur(S.coutAchat)}</b></div>
+      <div>Coût net de la location sur ${S.D} ans<b>${eur(S.coutLoc)}</b></div>
+    </div>
+    <div class="rdt-kpis" style="grid-template-columns:1fr 1fr;align-items:start">
+      <div><table style="width:100%;font-size:12.5px;color:var(--ink)">
+        ${ligne('Frais de notaire', eur(S.notaire))}${ligne('Intérêts du crédit', eur(S.interetsTot))}${ligne('Assurance emprunteur', eur(S.assTot))}
+        ${ligne('Taxe foncière, copro, entretien', eur(S.chargesTot))}${ligne('Frais d\'agence à la revente', eur(S.agence))}
+        ${ligne('Plus-value (prix de revente − prix d\'achat)', (S.valeur>=n(avl.prix)?'−':'+')+eur(Math.abs(S.valeur-n(avl.prix))), S.valeur>=n(avl.prix)?'pos':'neg')}
+        <tr><td><b>Coût net</b></td><td class="num"><b>${eur(S.coutAchat)}</b></td></tr></table></div>
+      <div><table style="width:100%;font-size:12.5px;color:var(--ink)">
+        ${ligne('Loyers payés', eur(S.loyersTot))}${ligne('Intérêts de l\'épargne placée', (S.gains>=0?'−':'+')+eur(Math.abs(S.gains)), S.gains>=0?'pos':'neg')}
+        <tr><td><b>Coût net</b></td><td class="num"><b>${eur(S.coutLoc)}</b></td></tr></table></div>
+    </div>
+    <h4 class="sec">Selon l'évolution des prix et la durée</h4>
+    <div class="table-wrap"><table class="heat"><thead><tr><th>Durée \\ Prix</th>${vars.map(v=>`<th>${v>=0?'+':''}${v} %/an</th>`).join('')}</tr></thead>
+      <tbody>${durs.map((d,i)=>`<tr><th>${d} ans</th>${grid[i].map((g,j)=>cell(g,d,vars[j])).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="hint" style="margin-top:4px"><span style="color:#1f7a3f">■</span> Achat plus avantageux · <span style="color:#3c5aaa">■</span> Location plus avantageuse · <span style="color:#9aa29c">■</span> Quasi neutre (moins de 2 000 €)</div>
+    <p class="hint">Méthode : le locataire place son apport et la différence entre ce que paierait le propriétaire et son loyer, au taux d'épargne choisi. Le capital remboursé n'est pas un coût : il revient au propriétaire à la revente. Résidence principale : pas d'impôt sur la plus-value.</p>`;
 }
 
 /* ---------- init ---------- */
