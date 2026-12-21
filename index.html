@@ -196,6 +196,10 @@ label.f{position:relative}
 .of-st.acceptee{background:var(--accent-soft);color:var(--accent)}.of-st.refusee{background:#f6e3e3;color:var(--bad)}.of-st.retiree{background:#e9e9e9;color:#555}
 .of-hist{border-left:3px solid var(--line);padding-left:10px;margin:6px 0;font-size:13px}
 @media (max-width:640px){ #btnOffres{padding:7px 9px} }
+@media (max-width:640px){ #btnRdt{padding:7px 9px} }
+.rdt-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.rdt-kpis div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;font-size:12.5px;color:var(--muted)}
+.rdt-kpis b{display:block;font-size:21px;color:var(--ink);margin-top:2px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 .result-box{border-radius:10px;padding:12px 14px;margin-top:14px;background:var(--accent-soft)}
@@ -226,6 +230,7 @@ label.f{position:relative}
       <button role="menuitem" onclick="openCapacite()">Capacité d'emprunt</button>
     </div>
   </div>
+  <button class="btn ghost" id="btnRdt" onclick="openRendement()" title="Calculer rapidement le rendement d'un bien">Rendement</button>
   <button class="btn ghost" id="btnOffres" onclick="openOffres()" title="Suivi des offres">Offres</button>
   <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">Stratégie</button>
   <button class="btn ghost" id="btnLink" onclick="openLinkAdder()" title="Ajouter une annonce en collant son lien">Ajouter un lien</button>
@@ -2814,6 +2819,70 @@ function dossierBanque(){
   ${st.texte ? `<h2>${cap?'6':'5'}. Notre stratégie</h2><p>${esc(st.texte).replace(/\n/g,'<br>')}</p>` : ''}
   <p class="muted" style="margin-top:40px;font-size:12px">Document préparé avec ImmoTrack. Chiffres prévisionnels, à confirmer par les devis, le bail et l'offre de prêt.</p>`;
   ouvrirDocument(`Dossier banque — ${b.titre||''}`, corps);
+}
+
+/* ---------- Calculette de rendement rapide ---------- */
+let rdt = null;
+function openRendement(){
+  draft = null;
+  const s = state.settings;
+  rdt = rdt || { prixAffiche:'', fraisNotairePct: s.notairePct, fraisAgence:'', travaux:'', loyer:'', chargesAn:'', taxeFonciere:'', assurance:'', vacanceMois:1, gestionPct:0, apport:'', taux:3.5, dureeAns:20, regimeLoc: s.regimeLoc, surface:'' };
+  const f = (k, label, ph='') => `<label class="f">${label}<input type="number" step="any" value="${esc(rdt[k] ?? '')}" placeholder="${esc(ph)}" oninput="rdt['${k}']=this.value===''?'':Number(this.value);rdtMaj()"></label>`;
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Calcul du rendement</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
+  <div class="modal-body">
+    <p class="hint" style="margin-top:0">Calcul rapide, sans créer de fiche. Les champs vides comptent pour 0.</p>
+    <h4 class="sec">Achat</h4>
+    <div class="form">${f('prixAffiche','Prix d\'achat (€)','ex : 95000')}${f('fraisNotairePct','Frais de notaire (%)')}${f('fraisAgence','Frais d\'agence si non inclus (€)')}${f('travaux','Travaux (€)')}${f('surface','Surface (m²)')}</div>
+    <h4 class="sec">Location</h4>
+    <div class="form">${f('loyer','Loyer mensuel hors charges (€)','ex : 550')}${f('vacanceMois','Vacance locative (mois/an)')}${f('chargesAn','Charges non récupérables (€/an)')}${f('taxeFonciere','Taxe foncière (€/an)')}${f('assurance','Assurance PNO (€/an)','ex : 120')}${f('gestionPct','Frais de gestion (% des loyers)')}</div>
+    <h4 class="sec">Crédit et fiscalité</h4>
+    <div class="form">${f('apport','Apport (€)')}${f('taux','Taux du crédit (%)')}${f('dureeAns','Durée (ans)')}
+      <label class="f">Régime fiscal<select onchange="rdt.regimeLoc=this.value;rdtMaj()">${REGIMES_LOC.map(([k,t])=>`<option value="${k}" ${rdt.regimeLoc===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
+    <div id="rdtRes"></div>
+  </div>
+  <div class="modal-foot"><button class="btn" onclick="rdt=null;openRendement()">Effacer</button><div class="spacer"></div><button class="btn primary" onclick="rdtVersFiche()">Créer une fiche avec ces chiffres</button></div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+  rdtMaj();
+}
+function rdtBien(){
+  const b = newBien();
+  for (const k of ['prixAffiche','fraisNotairePct','fraisAgence','loyer','chargesAn','taxeFonciere','assurance','vacanceMois','gestionPct','apport','taux','dureeAns','regimeLoc','surface'])
+    b[k] = rdt[k] === '' ? null : rdt[k];
+  b.travaux = n(rdt.travaux) ? [{ poste:'Travaux', cout:n(rdt.travaux), priorite:'Indispensable' }] : [];
+  b.imprevusPct = 0; b.strategie = 'location';
+  return b;
+}
+function rdtMaj(){
+  const el = document.getElementById('rdtRes'); if (!el) return;
+  const b = rdtBien(), c = calc(b), f = fisc(b).loc;
+  if (!c.prixAchat || !n(b.loyer)){ el.innerHTML = `<div class="result-box" style="margin-top:14px">Indiquez au moins le prix d'achat et le loyer mensuel.</div>`; return; }
+  const col = v => v==null ? '' : v >= 0 ? 'pos' : 'neg';
+  const r = b.taux/100/12, N = b.dureeAns*12;
+  const cible = n(state.settings.objRendNet) || 6;
+  const NOI = c.loyersEncaisses - c.chargesLoc;
+  const prixPourCible = Math.max(0, (NOI/(cible/100) - n(b.fraisAgence) - c.travaux) / (1 + n(b.fraisNotairePct)/100));
+  el.innerHTML = `<div class="rdt-kpis">
+      <div>Rendement brut<b>${pct(c.rendBrut)}</b></div>
+      <div>Rendement net<b>${pct(c.rendNet)}</b></div>
+      <div>Rendement net-net (après impôt)<b>${f?pct(f.rendNetNet):'—'}</b></div>
+      <div>Cash-flow / mois<b class="${col(c.cashflow)}">${eur(c.cashflow)}</b></div>
+      <div>Cash-flow après impôt<b class="${col(f?.cfNet)}">${f?eur(f.cfNet):'—'}</b></div>
+      <div>Mensualité du crédit<b>${eur(c.mensualite||0)}</b></div>
+    </div>
+    <div class="result-box" style="margin-top:12px">
+      Coût total : <b>${eur(c.coutTotal)}</b> (prix ${eur(c.prixAchat)} + notaire ${eur(c.notaire)}${n(b.fraisAgence)?` + agence ${eur(n(b.fraisAgence))}`:''}${c.travaux?` + travaux ${eur(c.travaux)}`:''})${c.prixM2?` · ${eur(c.prixM2)}/m²`:''}<br>
+      Loyers encaissés : ${eur(c.loyersEncaisses)}/an · charges : ${eur(c.chargesLoc)}/an · impôt estimé : ${f?eur(f.impot):'—'}/an<br>
+      Pour atteindre <b>${String(cible).replace('.',',')} % de rendement net</b> (votre objectif), il faudrait acheter au plus <b>${eur(prixPourCible)}</b>${c.prixAchat ? ` (${pct((prixPourCible-c.prixAchat)/c.prixAchat*100)} par rapport au prix saisi)` : ''}.
+    </div>
+    <p class="hint">Rendement brut = loyers annuels ÷ coût total. Net = après vacance, charges, taxe foncière, assurance et gestion. Net-net = après impôt (régime choisi, TMI ${state.settings.tmi} %).</p>`;
+}
+function rdtVersFiche(){
+  const b = rdtBien(); delete b.regimeLoc;
+  closeEditor(true);
+  openEditor();
+  Object.assign(draft, b, { id: draft.id, createdAt: draft.createdAt, _isNew: true, regimeLoc: rdt.regimeLoc });
+  editTab = 'infos'; renderEditor();
+  toast('Fiche pré-remplie : ajoutez un titre et la ville, puis Enregistrer');
 }
 
 /* ---------- init ---------- */
