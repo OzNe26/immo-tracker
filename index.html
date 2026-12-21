@@ -196,7 +196,17 @@ label.f{position:relative}
 .of-st.acceptee{background:var(--accent-soft);color:var(--accent)}.of-st.refusee{background:#f6e3e3;color:var(--bad)}.of-st.retiree{background:#e9e9e9;color:#555}
 .of-hist{border-left:3px solid var(--line);padding-left:10px;margin:6px 0;font-size:13px}
 @media (max-width:640px){ #btnOffres{padding:7px 9px} }
-@media (max-width:640px){ #btnRdt{padding:7px 9px} }
+.rdt-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start}
+.rdt-layout .form{grid-template-columns:1fr 1fr}
+#rdtRes{position:sticky;top:0}
+@media (max-width:900px){ .rdt-layout{grid-template-columns:1fr} #rdtRes{position:static} }
+.rdt-head{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--brand,#1f6f54);color:#fff;border-radius:12px;padding:14px}
+.rdt-head.bad{background:#8a3b2e}
+.rdt-head span{font-size:12.5px;opacity:.85}.rdt-head b{display:block;font-size:22px;color:#fff}
+.rdt-head b.pos,.rdt-head b.neg{color:#fff}
+.rdt-adv{margin-top:14px}.rdt-adv summary{cursor:pointer;font-weight:600}
+.heat{border-collapse:collapse;width:100%;font-size:12.5px}.heat td,.heat th{padding:6px 4px;text-align:center;border:1px solid #fff}
+.heat th{background:#f3f5f2;font-weight:600}.heat td{border-radius:4px;cursor:default}
 .rdt-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
 .rdt-kpis div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;font-size:12.5px;color:var(--muted)}
 .rdt-kpis b{display:block;font-size:21px;color:var(--ink);margin-top:2px}
@@ -227,10 +237,15 @@ label.f{position:relative}
       <button id="btnCsv" role="menuitem">Exporter pour Excel (CSV)</button>
       <hr>
       <button role="menuitem" onclick="verifierAnnonces()">Vérifier si les annonces sont en ligne</button>
+    </div>
+  </div>
+  <div class="menu" id="menuOutils">
+    <button class="btn ghost" id="btnOutils" aria-haspopup="true">Outils ▾</button>
+    <div class="menu-list" role="menu">
+      <button role="menuitem" id="btnRdt" onclick="openRendement()">Simulateur de rendement</button>
       <button role="menuitem" onclick="openCapacite()">Capacité d'emprunt</button>
     </div>
   </div>
-  <button class="btn ghost" id="btnRdt" onclick="openRendement()" title="Calculer rapidement le rendement d'un bien">Rendement</button>
   <button class="btn ghost" id="btnOffres" onclick="openOffres()" title="Suivi des offres">Offres</button>
   <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">Stratégie</button>
   <button class="btn ghost" id="btnLink" onclick="openLinkAdder()" title="Ajouter une annonce en collant son lien">Ajouter un lien</button>
@@ -2821,66 +2836,238 @@ function dossierBanque(){
   ouvrirDocument(`Dossier banque — ${b.titre||''}`, corps);
 }
 
-/* ---------- Calculette de rendement rapide ---------- */
+/* ---------- Simulateur de rendement locatif (sur la durée de détention) ---------- */
+const RDT_DEF = {
+  prix:'', notaire:8, travaux:'', surface:'', detention:15, varPrix:1, agenceRevente:5,
+  financement:true, apport:'', taux:3.5, duree:20, assurance:0.3,
+  typeLoc:'nue', loyer:'', revalo:1, regime:'microFoncier', tmi:null,
+  vacance:5, taxeFonciere:'', chargesAn:'', travauxRecurrents:'', gestion:0, gli:0, pno:120, comptable:0, cfe:0, mobilier:'',
+  baseAmort:85, amortTravaux:15
+};
+const RDT_REGIMES = {
+  nue:  [['microFoncier','Micro-foncier (abattement 30 %)'],['reelFoncier','Réel foncier'],['sciIS','SCI à l\'IS']],
+  meublee: [['microBIC','Micro-BIC (abattement 50 %)'],['lmnp','LMNP au réel (amortissements)'],['sciIS','SCI à l\'IS']],
+  coloc: [['microBIC','Micro-BIC (abattement 50 %)'],['lmnp','LMNP au réel (amortissements)'],['sciIS','SCI à l\'IS']]
+};
 let rdt = null;
+
+function rdtInit(){
+  if (rdt) return;
+  rdt = structuredClone(RDT_DEF);
+  rdt.notaire = state.settings.notairePct ?? 8;
+  rdt.tmi = state.settings.tmi ?? 30;
+}
+// Impôt sur la société (taux réduit 15 % jusqu'à 42 500 €)
+const impotIS = base => base <= 0 ? 0 : base <= 42500 ? base*0.15 : 42500*0.15 + (base-42500)*0.25;
+// Abattements pour durée de détention (plus-value des particuliers)
+function abattementsPV(ans){
+  let ir = 0, ps = 0;
+  for (let a = 6; a <= ans; a++){ ir += a <= 21 ? 6 : a === 22 ? 4 : 0; ps += a <= 21 ? 1.65 : a === 22 ? 1.6 : a <= 30 ? 9 : 0; }
+  return { ir: Math.min(100, ir), ps: Math.min(100, ps) };
+}
+
+function simuler(R, varPrixForce, detentionForce){
+  const D = Math.max(1, Math.round(detentionForce ?? n(R.detention)));
+  const g = (varPrixForce ?? n(R.varPrix)) / 100;
+  const prix = n(R.prix), notaire = prix * n(R.notaire)/100, travaux = n(R.travaux), mobilier = R.typeLoc === 'nue' ? 0 : n(R.mobilier);
+  const cout = prix + notaire + travaux + mobilier;
+  const apport = R.financement ? Math.min(n(R.apport), cout) : cout;
+  const emprunt = R.financement ? Math.max(0, cout - apport) : 0;
+  const r = n(R.taux)/100/12, N = Math.max(1, n(R.duree)*12);
+  const mens = emprunt ? (r ? emprunt*r/(1-Math.pow(1+r,-N)) : emprunt/N) : 0;
+  const assAn = emprunt * n(R.assurance)/100;
+  const tmi = n(R.tmi), ps = 17.2;
+  const amortBati = (prix + notaire) * n(R.baseAmort)/100 / 30, amortTrav = travaux / Math.max(1, n(R.amortTravaux)), amortMob = mobilier / 7;
+  let crd = emprunt, reportAmort = 0, deficitIS = 0, cumulAmort = 0, cumulCF = 0;
+  const annees = [];
+  for (let y = 1; y <= D; y++){
+    const idx = Math.pow(1 + n(R.revalo)/100, y-1);
+    const loyerAn = n(R.loyer) * 12 * idx;
+    const encaisses = loyerAn * (1 - n(R.vacance)/100);
+    const charges = (n(R.taxeFonciere) + n(R.chargesAn) + n(R.travauxRecurrents) + n(R.pno) + n(R.comptable) + n(R.cfe)) * idx
+                  + encaisses * (n(R.gestion) + n(R.gli)) / 100;
+    // Crédit : 12 mois
+    let interets = 0, capital = 0;
+    for (let m = 0; m < 12; m++){
+      if (crd <= 0.01 || (y-1)*12 + m >= N) break;
+      const it = crd * r; interets += it; capital += mens - it; crd -= (mens - it);
+    }
+    crd = Math.max(0, crd);
+    const annuites = (interets + capital) + (crd > 0 || capital > 0 ? assAn : 0);
+    // Impôt
+    let impot = 0, base = 0;
+    const amortAn = (y <= 30 ? amortBati : 0) + (y <= n(R.amortTravaux) ? amortTrav : 0) + (y <= 7 ? amortMob : 0);
+    if (R.regime === 'microFoncier'){ base = encaisses * 0.7; impot = base * (tmi + ps)/100; }
+    else if (R.regime === 'reelFoncier'){ base = encaisses - charges - interets - assAn; impot = Math.max(0, base) * (tmi + ps)/100; }
+    else if (R.regime === 'microBIC'){ base = encaisses * 0.5; impot = base * (tmi + ps)/100; }
+    else if (R.regime === 'lmnp'){
+      const avant = encaisses - charges - interets - assAn;
+      const dispo = amortAn + reportAmort;
+      const utilise = Math.max(0, Math.min(dispo, avant));
+      reportAmort = dispo - utilise; cumulAmort += utilise;
+      base = avant - utilise; impot = Math.max(0, base) * (tmi + ps)/100;
+    } else { // SCI à l'IS
+      const res = encaisses - charges - interets - assAn - amortAn; cumulAmort += amortAn;
+      base = res - deficitIS;
+      if (base < 0){ deficitIS = -base; impot = 0; } else { deficitIS = 0; impot = impotIS(base); }
+    }
+    const cf = encaisses - charges - annuites - impot;
+    cumulCF += cf;
+    annees.push({ y, loyers: encaisses, charges, interets, annuites, impot, cf, crd, valeur: prix * Math.pow(1+g, y) });
+  }
+  // Revente
+  const prixVente = prix * Math.pow(1 + g, D);
+  const fraisVente = prixVente * n(R.agenceRevente)/100;
+  let impotPV = 0, pv = 0;
+  if (R.regime === 'sciIS'){
+    const vnc = cout - cumulAmort;                         // valeur nette comptable
+    pv = prixVente - fraisVente - vnc; impotPV = impotIS(Math.max(0, pv));
+  } else {
+    const acquisition = prix + Math.max(notaire, prix*0.075) + (D >= 5 ? Math.max(travaux, prix*0.15) : travaux);
+    pv = prixVente - fraisVente - acquisition + (R.regime === 'lmnp' ? cumulAmort : 0);   // depuis 2025, amortissements LMNP réintégrés
+    if (pv > 0){ const ab = abattementsPV(D); impotPV = pv*(1-ab.ir/100)*0.19 + pv*(1-ab.ps/100)*0.172; }
+  }
+  const crdFin = annees[annees.length-1].crd;
+  const netVente = prixVente - fraisVente - crdFin - impotPV;
+  const gainNet = cumulCF + netVente - apport;
+  // TRI de l'apport
+  const flux = [-apport, ...annees.map((a,i) => a.cf + (i === annees.length-1 ? netVente : 0))];
+  let tri = null;
+  if (apport > 0){
+    const vanAt = t => flux.reduce((s,f,i) => s + f/Math.pow(1+t, i), 0);
+    let lo = -0.99, hi = 2;
+    if (vanAt(lo) * vanAt(hi) < 0){ for (let k = 0; k < 80; k++){ const mid = (lo+hi)/2; if (vanAt(lo)*vanAt(mid) <= 0) hi = mid; else lo = mid; } tri = (lo+hi)/2*100; }
+  }
+  const a1 = annees[0];
+  return {
+    D, cout, apport, emprunt, mens, assAn, prixVente, fraisVente, impotPV, pv, netVente, crdFin, gainNet, tri, annees, cumulCF,
+    rendBrut: cout ? n(R.loyer)*12/cout*100 : null,
+    rendNet: cout ? (a1.loyers - a1.charges)/cout*100 : null,
+    rendNetNet: cout ? (a1.loyers - a1.charges - a1.impot)/cout*100 : null,
+    cfMois1: a1.cf/12
+  };
+}
+
 function openRendement(){
-  draft = null;
-  const s = state.settings;
-  rdt = rdt || { prixAffiche:'', fraisNotairePct: s.notairePct, fraisAgence:'', travaux:'', loyer:'', chargesAn:'', taxeFonciere:'', assurance:'', vacanceMois:1, gestionPct:0, apport:'', taux:3.5, dureeAns:20, regimeLoc: s.regimeLoc, surface:'' };
-  const f = (k, label, ph='') => `<label class="f">${label}<input type="number" step="any" value="${esc(rdt[k] ?? '')}" placeholder="${esc(ph)}" oninput="rdt['${k}']=this.value===''?'':Number(this.value);rdtMaj()"></label>`;
-  $('#modal').innerHTML = `<div class="modal-head"><h2>Calcul du rendement</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
+  draft = null; rdtInit();
+  const R = rdt;
+  const f = (k, label, ph='', extra='') => `<label class="f">${label}<input type="number" step="any" value="${esc(R[k] ?? '')}" placeholder="${esc(ph)}" ${extra} oninput="rdt['${k}']=this.value===''?'':Number(this.value);rdtMaj()"></label>`;
+  const sel = (k, label, opts, onch='') => `<label class="f">${label}<select onchange="rdt['${k}']=this.value;${onch}rdtMaj()">${opts.map(([v,t])=>`<option value="${v}" ${String(R[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
+  const regs = RDT_REGIMES[R.typeLoc] || RDT_REGIMES.nue;
+  if (!regs.some(([k])=>k===R.regime)) R.regime = regs[0][0];
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Simulateur de rendement</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
   <div class="modal-body">
-    <p class="hint" style="margin-top:0">Calcul rapide, sans créer de fiche. Les champs vides comptent pour 0.</p>
-    <h4 class="sec">Achat</h4>
-    <div class="form">${f('prixAffiche','Prix d\'achat (€)','ex : 95000')}${f('fraisNotairePct','Frais de notaire (%)')}${f('fraisAgence','Frais d\'agence si non inclus (€)')}${f('travaux','Travaux (€)')}${f('surface','Surface (m²)')}</div>
-    <h4 class="sec">Location</h4>
-    <div class="form">${f('loyer','Loyer mensuel hors charges (€)','ex : 550')}${f('vacanceMois','Vacance locative (mois/an)')}${f('chargesAn','Charges non récupérables (€/an)')}${f('taxeFonciere','Taxe foncière (€/an)')}${f('assurance','Assurance PNO (€/an)','ex : 120')}${f('gestionPct','Frais de gestion (% des loyers)')}</div>
-    <h4 class="sec">Crédit et fiscalité</h4>
-    <div class="form">${f('apport','Apport (€)')}${f('taux','Taux du crédit (%)')}${f('dureeAns','Durée (ans)')}
-      <label class="f">Régime fiscal<select onchange="rdt.regimeLoc=this.value;rdtMaj()">${REGIMES_LOC.map(([k,t])=>`<option value="${k}" ${rdt.regimeLoc===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
+    <div class="rdt-layout">
+    <div class="rdt-form">
+      <h4 class="sec">Achat et revente</h4>
+      <div class="form">${f('prix','Prix d\'achat (€)','ex : 95000')}${f('travaux','Travaux initiaux (€)','0')}${f('surface','Surface (m²)')}${f('detention','Durée de détention (ans)')}${f('varPrix','Évolution des prix (%/an)')}${f('agenceRevente','Frais d\'agence à la revente (%)')}</div>
+      <h4 class="sec">Location</h4>
+      <div class="form">${sel('typeLoc','Type de location',[['nue','Location nue'],['meublee','Meublée'],['coloc','Colocation']], "openRendement();")}
+        ${f('loyer','Loyer mensuel hors charges (€)','ex : 550')}${f('revalo','Hausse des loyers (%/an)')}${f('vacance','Vacance locative (%)')}
+        ${R.typeLoc!=='nue'?f('mobilier','Mobilier (€)','ex : 4000'):''}</div>
+      <h4 class="sec">Fiscalité</h4>
+      <div class="form">${sel('regime','Régime fiscal',regs)}${sel('tmi','Tranche d\'imposition (TMI)',[[0,'0 %'],[11,'11 %'],[30,'30 %'],[41,'41 %'],[45,'45 %']])}</div>
+      <h4 class="sec">Financement</h4>
+      <div class="form">${sel('financement','Crédit',[[true,'Oui'],[false,'Non, achat comptant']], "rdt.financement=this.value==='true';")}
+        ${R.financement?f('apport','Apport (€)','0')+f('taux','Taux (%)')+f('duree','Durée (ans)')+f('assurance','Assurance emprunteur (%/an)'):''}</div>
+      <details class="rdt-adv"><summary>Charges et paramètres avancés</summary>
+        <div class="form" style="margin-top:10px">${f('taxeFonciere','Taxe foncière (€/an)','ex : 700')}${f('chargesAn','Charges de copro non récupérables (€/an)')}${f('travauxRecurrents','Entretien, petits travaux (€/an)')}
+          ${f('gestion','Frais de gestion (% des loyers)')}${f('gli','Assurance loyers impayés (% des loyers)')}${f('pno','Assurance PNO (€/an)')}
+          ${f('comptable','Comptable (€/an)')}${f('cfe','CFE (€/an)')}${f('notaire','Frais de notaire (%)')}
+          ${['lmnp','sciIS'].includes(R.regime)?f('baseAmort','Part amortissable du bien (%)')+f('amortTravaux','Amortissement des travaux (ans)'):''}</div>
+      </details>
+    </div>
     <div id="rdtRes"></div>
+    </div>
   </div>
-  <div class="modal-foot"><button class="btn" onclick="rdt=null;openRendement()">Effacer</button><div class="spacer"></div><button class="btn primary" onclick="rdtVersFiche()">Créer une fiche avec ces chiffres</button></div>`;
+  <div class="modal-foot"><button class="btn" onclick="rdt=null;openRendement()">Réinitialiser</button><button class="btn" onclick="rdtPartager()">Copier le lien de la simulation</button><button class="btn" onclick="rdtImprimer()">Imprimer</button><div class="spacer"></div><button class="btn primary" onclick="rdtVersFiche()">Créer une fiche avec ces chiffres</button></div>`;
   $('#ov').classList.add('open'); document.body.style.overflow='hidden';
   rdtMaj();
 }
-function rdtBien(){
-  const b = newBien();
-  for (const k of ['prixAffiche','fraisNotairePct','fraisAgence','loyer','chargesAn','taxeFonciere','assurance','vacanceMois','gestionPct','apport','taux','dureeAns','regimeLoc','surface'])
-    b[k] = rdt[k] === '' ? null : rdt[k];
-  b.travaux = n(rdt.travaux) ? [{ poste:'Travaux', cout:n(rdt.travaux), priorite:'Indispensable' }] : [];
-  b.imprevusPct = 0; b.strategie = 'location';
-  return b;
-}
+
 function rdtMaj(){
   const el = document.getElementById('rdtRes'); if (!el) return;
-  const b = rdtBien(), c = calc(b), f = fisc(b).loc;
-  if (!c.prixAchat || !n(b.loyer)){ el.innerHTML = `<div class="result-box" style="margin-top:14px">Indiquez au moins le prix d'achat et le loyer mensuel.</div>`; return; }
-  const col = v => v==null ? '' : v >= 0 ? 'pos' : 'neg';
-  const r = b.taux/100/12, N = b.dureeAns*12;
-  const cible = n(state.settings.objRendNet) || 6;
-  const NOI = c.loyersEncaisses - c.chargesLoc;
-  const prixPourCible = Math.max(0, (NOI/(cible/100) - n(b.fraisAgence) - c.travaux) / (1 + n(b.fraisNotairePct)/100));
-  el.innerHTML = `<div class="rdt-kpis">
-      <div>Rendement brut<b>${pct(c.rendBrut)}</b></div>
-      <div>Rendement net<b>${pct(c.rendNet)}</b></div>
-      <div>Rendement net-net (après impôt)<b>${f?pct(f.rendNetNet):'—'}</b></div>
-      <div>Cash-flow / mois<b class="${col(c.cashflow)}">${eur(c.cashflow)}</b></div>
-      <div>Cash-flow après impôt<b class="${col(f?.cfNet)}">${f?eur(f.cfNet):'—'}</b></div>
-      <div>Mensualité du crédit<b>${eur(c.mensualite||0)}</b></div>
+  if (!n(rdt.prix) || !n(rdt.loyer)){ el.innerHTML = `<div class="result-box">Indiquez au moins le prix d'achat et le loyer mensuel.</div>`; return; }
+  const S = simuler(rdt);
+  const col = v => v == null ? '' : v >= 0 ? 'pos' : 'neg';
+  const effort = S.cfMois1 < 0;
+  // Graphique : cash-flow cumulé + valeur nette (valeur du bien - capital restant dû) par année
+  const W = 560, H = 170, pad = 30;
+  const pts = S.annees.map(a => ({ y: a.y, net: a.valeur - a.crd, cum: 0 }));
+  let c = 0; S.annees.forEach((a,i) => { c += a.cf; pts[i].cum = c; });
+  const vals = pts.flatMap(p => [p.net, p.cum, 0]); const mx = Math.max(...vals), mn = Math.min(...vals);
+  const X = i => pad + (W - pad - 8) * (S.D === 1 ? 0.5 : i/(S.D-1)), Y = v => 8 + (H - 30) * (1 - (v - mn)/((mx - mn) || 1));
+  const line = k => pts.map((p,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(p[k]).toFixed(1)}`).join(' ');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
+    <line x1="${pad}" x2="${W-8}" y1="${Y(0)}" y2="${Y(0)}" stroke="#c6ccc7" stroke-dasharray="3 3"/>
+    <path d="${line('net')}" fill="none" stroke="#1f6f54" stroke-width="2.5"/>
+    <path d="${line('cum')}" fill="none" stroke="#d0752c" stroke-width="2.5"/>
+    ${pts.map((p,i)=> (i===0||i===S.D-1||(S.D>6&&i===Math.floor(S.D/2))) ? `<text x="${X(i)}" y="${H-6}" font-size="10" text-anchor="middle" fill="#6b736e">an ${p.y}</text>` : '').join('')}
+    <text x="${pad}" y="${Y(mx)+10}" font-size="10" fill="#6b736e">${eur(mx)}</text>
+  </svg><div class="hint" style="margin:2px 0 0"><span style="color:#1f6f54">━</span> Valeur nette du bien (prix estimé − crédit restant) · <span style="color:#d0752c">━</span> Cash-flow cumulé</div>`;
+  // Carte de chaleur : gain net selon évolution des prix × durée
+  const vars = [-2,-1,0,1,2,3], durs = [5,10,15,20,25];
+  const grid = durs.map(d => vars.map(v => simuler(rdt, v, d).gainNet));
+  const amax = Math.max(1, ...grid.flat().map(Math.abs));
+  const cell = (g, d, v) => { const a = Math.min(1, Math.abs(g)/amax); const bg = g >= 0 ? `rgba(31,122,63,${0.12+0.6*a})` : `rgba(180,44,44,${0.12+0.6*a})`;
+    const sel = d === Math.round(n(rdt.detention)) && v === n(rdt.varPrix);
+    return `<td title="${d} ans, prix ${v>=0?'+':''}${v} %/an : ${eur(g)}" style="background:${bg};${sel?'outline:2px solid #1d2320;outline-offset:-2px;':''}color:${a>0.55?'#fff':'#1d2320'}">${Math.round(g/1000)} k€</td>`; };
+  el.innerHTML = `
+    <div class="rdt-head ${S.gainNet>=0?'':'bad'}">
+      <div><span>Rendement net-net</span><b>${pct(S.rendNetNet)}</b></div>
+      <div><span>Gain net sur ${S.D} ans</span><b class="${col(S.gainNet)}">${eur(S.gainNet)}</b></div>
+      <div><span>${effort ? 'Effort d\'épargne / mois' : 'Cash-flow / mois'}</span><b class="${col(S.cfMois1)}">${eur(Math.abs(S.cfMois1))}</b></div>
+      <div><span>TRI de l'apport</span><b>${S.tri==null?'—':pct(S.tri)}</b></div>
     </div>
-    <div class="result-box" style="margin-top:12px">
-      Coût total : <b>${eur(c.coutTotal)}</b> (prix ${eur(c.prixAchat)} + notaire ${eur(c.notaire)}${n(b.fraisAgence)?` + agence ${eur(n(b.fraisAgence))}`:''}${c.travaux?` + travaux ${eur(c.travaux)}`:''})${c.prixM2?` · ${eur(c.prixM2)}/m²`:''}<br>
-      Loyers encaissés : ${eur(c.loyersEncaisses)}/an · charges : ${eur(c.chargesLoc)}/an · impôt estimé : ${f?eur(f.impot):'—'}/an<br>
-      Pour atteindre <b>${String(cible).replace('.',',')} % de rendement net</b> (votre objectif), il faudrait acheter au plus <b>${eur(prixPourCible)}</b>${c.prixAchat ? ` (${pct((prixPourCible-c.prixAchat)/c.prixAchat*100)} par rapport au prix saisi)` : ''}.
+    <div class="rdt-kpis">
+      <div>Rendement brut<b>${pct(S.rendBrut)}</b></div><div>Rendement net<b>${pct(S.rendNet)}</b></div>
+      <div>Coût total<b>${eur(S.cout)}</b></div><div>Emprunt · mensualité<b>${eur(S.emprunt)} · ${eur(S.mens + S.assAn/12)}</b></div>
+      <div>Revente estimée (an ${S.D})<b>${eur(S.prixVente)}</b></div><div>Impôt sur la plus-value<b>${eur(S.impotPV)}</b></div>
     </div>
-    <p class="hint">Rendement brut = loyers annuels ÷ coût total. Net = après vacance, charges, taxe foncière, assurance et gestion. Net-net = après impôt (régime choisi, TMI ${state.settings.tmi} %).</p>`;
+    ${effort ? `<p class="hint">Cash-flow négatif : vous devrez mettre <b>${eur(-S.cfMois1)}</b> de votre poche chaque mois la première année. C'est le prix de la constitution du patrimoine ; la revente doit le compenser.</p>` : ''}
+    <h4 class="sec">Évolution sur ${S.D} ans</h4>${svg}
+    <h4 class="sec">Gain net selon l'évolution des prix et la durée</h4>
+    <div class="table-wrap"><table class="heat"><thead><tr><th>Durée \\ Prix</th>${vars.map(v=>`<th>${v>=0?'+':''}${v} %/an</th>`).join('')}</tr></thead>
+      <tbody>${durs.map((d,i)=>`<tr><th>${d} ans</th>${grid[i].map((g,j)=>cell(g,d,vars[j])).join('')}</tr>`).join('')}</tbody></table></div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Bilan année par année</summary>
+      <div class="table-wrap"><table class="notes-table" style="font-size:12.5px"><thead><tr><th>An</th><th class="num">Loyers</th><th class="num">Charges</th><th class="num">Crédit</th><th class="num">Impôt</th><th class="num">Cash-flow</th><th class="num">Reste dû</th></tr></thead>
+      <tbody>${S.annees.map(a=>`<tr><td>${a.y}</td><td class="num">${eur(a.loyers)}</td><td class="num">${eur(a.charges)}</td><td class="num">${eur(a.annuites)}</td><td class="num">${eur(a.impot)}</td><td class="num ${col(a.cf)}">${eur(a.cf)}</td><td class="num">${eur(a.crd)}</td></tr>`).join('')}
+      <tr><td colspan="5"><b>Revente</b> : ${eur(S.prixVente)} − agence ${eur(S.fraisVente)} − crédit restant ${eur(S.crdFin)} − impôt plus-value ${eur(S.impotPV)}</td><td class="num" colspan="2"><b>${eur(S.netVente)}</b></td></tr></tbody></table></div>
+    </details>
+    <p class="hint">Gain net = cash-flows cumulés + produit net de la revente − apport. TRI = rendement annuel de votre apport sur toute la durée. Estimation simplifiée, à valider avec un professionnel.</p>`;
+}
+
+function rdtPartager(){
+  const lien = location.href.split('#')[0] + '#rdt=' + encodeURIComponent(b64enc(JSON.stringify(rdt)));
+  const ok = () => toast('Lien de la simulation copié');
+  if (navigator.clipboard) navigator.clipboard.writeText(lien).then(ok, () => prompt('Copiez ce lien :', lien)); else prompt('Copiez ce lien :', lien);
+}
+function rdtDepuisLien(){
+  if (!location.hash.startsWith('#rdt=')) return false;
+  try { rdt = Object.assign(structuredClone(RDT_DEF), JSON.parse(b64dec(decodeURIComponent(location.hash.slice(5))))); } catch(e){ return false; }
+  history.replaceState(null,'',location.pathname+location.search);
+  openRendement(); return true;
+}
+function rdtImprimer(){
+  if (!n(rdt.prix) || !n(rdt.loyer)) return;
+  const S = simuler(rdt);
+  const res = document.getElementById('rdtRes')?.innerHTML || '';
+  ouvrirDocument('Simulation de rendement', `<h1>Simulation de rendement locatif</h1>
+    <p class="muted">Simulation du ${new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})} · bien à ${eur(n(rdt.prix))}, loyer ${eur(n(rdt.loyer))}/mois, détention ${S.D} ans</p>
+    <style>.rdt-head,.rdt-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}.rdt-head div,.rdt-kpis div{border:1px solid #e2e5e0;border-radius:8px;padding:8px 10px}.rdt-head b,.rdt-kpis b{display:block;font-size:18px}
+    .heat td,.heat th{text-align:center;padding:5px;font-size:12px}details{display:block}details>summary{display:none}.pos{color:#1f7a3f}.neg{color:#b42c2c}h4{font-size:15px;color:#1f6f54;margin:18px 0 6px}</style>
+    ${res.replace(/<details/g,'<div').replace(/<\/details>/g,'</div>')}`);
 }
 function rdtVersFiche(){
-  const b = rdtBien(); delete b.regimeLoc;
+  const b = newBien();
+  Object.assign(b, { prixAffiche: n(rdt.prix)||null, surface: n(rdt.surface)||null, fraisNotairePct: n(rdt.notaire), loyer: n(rdt.loyer)||null,
+    vacanceMois: Math.round(n(rdt.vacance)/100*12*10)/10, chargesAn: n(rdt.chargesAn)||null, taxeFonciere: n(rdt.taxeFonciere)||null, assurance: n(rdt.pno)||null,
+    gestionPct: n(rdt.gestion) + n(rdt.gli), apport: rdt.financement ? (n(rdt.apport)||null) : null, taux: n(rdt.taux), dureeAns: n(rdt.duree), strategie: 'location',
+    regimeLoc: rdt.regime === 'lmnp' ? 'lmnp' : rdt.regime === 'sciIS' ? 'sci_is' : 'ir_reel', imprevusPct: 0,
+    travaux: n(rdt.travaux) ? [{ poste:'Travaux', cout:n(rdt.travaux), priorite:'Indispensable' }] : [] });
   closeEditor(true);
   openEditor();
-  Object.assign(draft, b, { id: draft.id, createdAt: draft.createdAt, _isNew: true, regimeLoc: rdt.regimeLoc });
+  Object.assign(draft, b, { id: draft.id, createdAt: draft.createdAt, _isNew: true });
   editTab = 'infos'; renderEditor();
   toast('Fiche pré-remplie : ajoutez un titre et la ville, puis Enregistrer');
 }
@@ -2894,8 +3081,9 @@ function renderFilters(){
 function renderAll(){ renderFilters(); renderList(); }
 
 $('#btnNew').onclick = () => openEditor();
-$('#btnMenu').onclick = e => { e.stopPropagation(); $('#menu').classList.toggle('open'); };
-document.addEventListener('click', e => { if (!e.target.closest('#btnMenu')) $('#menu').classList.remove('open'); });
+$('#btnMenu').onclick = e => { e.stopPropagation(); $('#menuOutils').classList.remove('open'); $('#menu').classList.toggle('open'); };
+$('#btnOutils').onclick = e => { e.stopPropagation(); $('#menu').classList.remove('open'); $('#menuOutils').classList.toggle('open'); };
+document.addEventListener('click', e => { if (!e.target.closest('#btnMenu,#btnOutils')) { $('#menu').classList.remove('open'); $('#menuOutils').classList.remove('open'); } });
 $('#btnSettings').onclick = openSettings;
 $('#btnExport').onclick = exportJson;
 $('#btnCsv').onclick = exportCsv;
@@ -2913,7 +3101,7 @@ document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => {
 $('#ov').addEventListener('mousedown', e => { if (e.target.id==='ov') closeEditor(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && $('#ov').classList.contains('open')) closeEditor(); });
 
-load().then(()=>{ renderAll(); renderSyncStatus(); handleHash(); syncNow(); startRealtime(); loadAvis(); });
+load().then(()=>{ renderAll(); renderSyncStatus(); if (!rdtDepuisLien()) handleHash(); syncNow(); startRealtime(); loadAvis(); });
 setInterval(()=>{ if (document.visibilityState==='visible') loadAvis(); }, 60000);
 // Filet de sécurité si le direct est coupé
 setInterval(()=>{ if (document.visibilityState==='visible' && !syncState.busy) syncNow(); }, 30000);
