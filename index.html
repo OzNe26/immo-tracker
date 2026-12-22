@@ -1011,7 +1011,7 @@ function sortTable(i){
 }
 
 /* ---------- éditeur ---------- */
-const TABS = [['infos','Infos'],['visite','Visite'],['achat','Achat & marché'],['travaux','Rénovation'],['location','Location'],['quartier','Quartier'],['compare','Longue durée vs Airbnb'],['revente','Revente'],['nego','Offre max'],['notes','Notes /10'],['avis','Avis & journal'],['suivi','Suivi après achat']];
+const TABS = [['infos','Infos'],['visite','Visite'],['achat','Achat & marché'],['travaux','Rénovation'],['location','Location'],['quartier','Quartier'],['compare','Longue durée vs Airbnb'],['revente','Revente'],['notes','Notes /10'],['suivi','Suivi après achat']];
 
 function openEditor(id){
   const b = id ? state.biens.find(x=>x.id===id) : null;
@@ -1154,6 +1154,7 @@ function tabResult(c){
 }
 
 function renderEditor(){
+  if (!TABS.some(t=>t[0]===editTab)) editTab = 'infos';
   const d = draft;
   let body = '';
   if (editTab==='infos'){
