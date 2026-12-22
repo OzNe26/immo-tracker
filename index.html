@@ -186,7 +186,6 @@ label.f{position:relative}
 .lb-nav:hover,.lb-x:hover{background:rgba(255,255,255,.3)}
 .lb-nav.l{left:18px}.lb-nav.r{right:18px}
 .lb-count{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;font-weight:600;background:rgba(0,0,0,.4);padding:4px 12px;border-radius:20px}
-@media (max-width:640px){ #btnStrat{padding:7px 9px;font-size:0} #btnStrat::before{content:'Strat.';font-size:13px} }
 .strat-types{display:flex;flex-wrap:wrap;gap:8px}
 .strat-types label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13.5px}
 .strat-types input{width:auto}
@@ -383,6 +382,8 @@ body{background:linear-gradient(#0f2a21 0 var(--hdrH,67px),var(--bg) var(--hdrH,
   <div class="menu" id="menuOutils">
     <button class="btn ghost" id="btnOutils" aria-haspopup="true">Outils ▾</button>
     <div class="menu-list" role="menu">
+      <button role="menuitem" id="btnStrat" onclick="openStrategie()">Stratégie</button>
+      <hr>
       <button role="menuitem" id="btnRdt" onclick="openRendement()">Simulateur de rendement</button>
       <button role="menuitem" onclick="openCapacite()">Capacité d'emprunt</button>
       <button role="menuitem" onclick="openIRL()">Révision de loyer (IRL)</button>
@@ -390,7 +391,6 @@ body{background:linear-gradient(#0f2a21 0 var(--hdrH,67px),var(--bg) var(--hdrH,
     </div>
   </div>
   <button class="btn ghost" id="btnOffres" onclick="openOffres()" title="Suivi des offres">Offres</button>
-  <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">Stratégie</button>
   <button class="btn primary" id="btnNew" title="Ajouter une annonce en collant son lien">+ Ajouter un bien</button>
   <input type="file" id="fileImport" accept=".json,application/json" hidden>
 </header>
