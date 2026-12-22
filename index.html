@@ -470,6 +470,14 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
 
 
 .tuiles-douces{filter:saturate(.55) brightness(1.04) contrast(.92) sepia(.12)}
+
+.lm-box{margin-top:16px;border:1px solid #ecdcb4;background:linear-gradient(135deg,#fbf5e8,#fffdf9);border-radius:16px;padding:14px 16px}
+.lm-t{font-weight:700;color:var(--ink);margin-bottom:8px}.lm-t span{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:6px}
+.lm-row{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.lm-row>div{display:flex;flex-direction:column}
+.lm-row small{color:var(--muted);font-size:12px}.lm-row b{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:-.01em}.lm-row em{font-style:normal;color:var(--muted);font-size:12px}
+.lm-comp{margin-top:10px;border-radius:10px;padding:8px 11px;font-size:13px}
+.lm-comp.ok{background:var(--accent-soft);color:var(--accent)}.lm-comp.haut{background:#f7e1dc;color:#a8321f}.lm-comp.bas{background:var(--gold-soft);color:#7a5512}
 </style>
 </head>
 <body>
@@ -1109,7 +1117,8 @@ function renderEditor(){
       ${F('taxeFonciere','Taxe foncière (€/an)','number')}
       ${F('assurance','Assurance PNO (€/an)','number')}
       ${F('gestionPct','Frais de gestion (% des loyers)','number')}
-    </div><p class="hint">Le crédit (apport, taux, durée) se règle dans l'onglet « Achat & marché ».</p>
+    </div>
+    <div id="loyerMarche" class="lm-box"><span class="hint" style="margin:0">Recherche du loyer de marché…</span></div><p class="hint">Le crédit (apport, taux, durée) se règle dans l'onglet « Achat & marché ».</p>
     <button class="btn" style="margin-top:4px" onclick="switchTab('compare')">Comparer : longue durée ou saisonnier (Airbnb) ?</button>
     <div id="tabResult"></div><div id="fiscRes">${fiscLocHtml(d)}</div>`;
   }
@@ -1157,6 +1166,7 @@ function renderEditor(){
       <button class="btn primary" onclick="saveBien()">Enregistrer</button>
     </div>`;
   renderSummary();
+  if (editTab==='location') loyerMarcheMaj();
 }
 
 function switchTab(k){ editTab=k; renderEditor(); }
@@ -3623,6 +3633,54 @@ function cmpMaj(){
   const mx = Math.max(...victoires);
   el.innerHTML = `<div class="table-wrap"><table class="cmp">${head}${body}
     <tr class="cmp-tot"><td class="cmp-l">Lignes gagnées</td>${victoires.map(v=>`<td class="${v===mx?'best':''}"><b>${v}</b>${v===mx?' ★':''}</td>`).join('')}</tr></table></div>`;
+}
+
+
+/* ---------- Loyer de marché (Carte des loyers ANIL) ---------- */
+const loyersCache = {};
+async function loyersDep(insee){
+  const dep = insee.startsWith('97') ? insee.slice(0,3) : insee.slice(0,2);
+  if (!(dep in loyersCache)) loyersCache[dep] = fetch(`data/loyers/${dep}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+  return loyersCache[dep];
+}
+async function loyerMarche(b){
+  if (!b.insee){
+    const g = await geocodeQuery(geoQuery(b)).catch(()=>null);
+    if (!g) return { err:'ville' };
+    Object.assign(b, g);
+  }
+  const t = await loyersDep(b.insee);
+  if (!t) return { err:'donnees' };
+  const e = t[b.insee]; if (!e) return { err:'commune' };
+  const maison = /maison|villa|pavillon|longère|ferme/i.test((b.type||'') + ' ' + (b.titre||''));
+  const base = maison ? e.m : e.a; if (!base || base[0]==null) return { err:'commune' };
+  let m2 = base[0], detail = maison ? 'maison' : 'appartement';
+  if (!maison && n(b.pieces) && n(b.pieces) <= 2 && e.a12){ m2 = e.a12; detail = 'appartement 1 ou 2 pièces'; }
+  else if (!maison && n(b.pieces) >= 3 && e.a3){ m2 = e.a3; detail = 'appartement 3 pièces ou plus'; }
+  const k = m2 / base[0];
+  return { m2, lo: base[1]!=null ? base[1]*k : null, up: base[2]!=null ? base[2]*k : null, maille: base[3]==='m', nb: base[4], detail, surface: n(b.surface) };
+}
+async function loyerMarcheMaj(){
+  const el = document.getElementById('loyerMarche'); if (!el || !draft) return;
+  const id = draft.id, r = await loyerMarche(draft);
+  if (!draft || draft.id !== id || !document.getElementById('loyerMarche')) return;
+  const f1 = x => x.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
+  if (r.err){ el.innerHTML = `<div class="lm-t">Loyer de marché</div><span class="hint" style="margin:0">${r.err==='ville'?'Renseignez la ville (onglet Infos) pour voir le loyer de marché.':r.err==='donnees'?'Données de loyers pas encore disponibles, réessayez dans quelques minutes.':'Pas de donnée de loyer pour cette commune.'}</span>`; return; }
+  const tot = r.surface ? Math.round(r.m2 * r.surface) : null;
+  const L = n(draft.loyer);
+  let comp = '';
+  if (tot && L){
+    const ecart = (L - tot) / tot * 100;
+    comp = `<div class="lm-comp ${ecart > 10 ? 'haut' : ecart < -15 ? 'bas' : 'ok'}">Votre loyer (${eur(L)} hors charges) est ${Math.abs(ecart) < 3 ? 'au niveau du' : ecart > 0 ? `<b>${pct(ecart)}</b> au-dessus du` : `<b>${pct(-ecart)}</b> en dessous du`} loyer de marché charges comprises. ${ecart > 10 ? 'Il risque d\'être difficile à louer à ce prix.' : ecart < -15 ? 'Vous avez probablement de la marge.' : 'Cohérent avec le marché.'}</div>`;
+  }
+  el.innerHTML = `<div class="lm-t">Loyer de marché à ${esc(draft.ville||'')} <span>${r.detail}</span></div>
+    <div class="lm-row">
+      <div><small>Au m², charges comprises</small><b>${f1(r.m2)} €/m²</b>${r.lo&&r.up?`<em>de ${f1(r.lo)} à ${f1(r.up)} €/m²</em>`:''}</div>
+      <div><small>Pour ce bien${r.surface?` (${r.surface} m²)`:''}</small><b>${tot?eur(tot)+' / mois':'Surface ?'}</b>${tot&&r.lo&&r.up?`<em>de ${eur(r.lo*r.surface)} à ${eur(r.up*r.surface)}</em>`:''}</div>
+      ${tot?`<button class="btn sm" onclick="draft.loyer=${tot};renderEditor();toast('Loyer rempli : pensez à retirer les charges pour avoir le hors charges')">Utiliser ce loyer</button>`:''}
+    </div>
+    ${comp}
+    <div class="hint" style="margin:8px 0 0">${r.maille?'Peu d\'annonces dans cette commune : estimation faite sur un groupe de communes voisines comparables. ':''}Loyers d'annonce de biens loués vides. Source : estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin (2025).</div>`;
 }
 
 /* ---------- init ---------- */

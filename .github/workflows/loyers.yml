@@ -1,0 +1,30 @@
+name: Carte des loyers (mise à jour)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/loyers.mjs
+      - .github/workflows/loyers.yml
+  schedule:
+    - cron: '17 6 1 1,7 *'
+permissions:
+  contents: write
+jobs:
+  loyers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/loyers.mjs
+      - name: Publier
+        run: |
+          git add data/loyers
+          if ! git diff --cached --quiet; then
+            git config user.name "ImmoTrack"
+            git config user.email "OzNe26@users.noreply.github.com"
+            git commit -m "Carte des loyers : mise à jour des données"
+            git pull --rebase
+            git push
+          fi
