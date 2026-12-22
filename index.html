@@ -468,6 +468,8 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
 .fh-txt .chip.s-abandonne{text-decoration:line-through}
 .fh-x{color:#14231d!important}
 
+
+.tuiles-douces{filter:saturate(.55) brightness(1.04) contrast(.92) sepia(.12)}
 </style>
 </head>
 <body>
@@ -2244,7 +2246,7 @@ async function renderMap(arr){
   if (mapObj){ mapObj.remove(); mapObj = null; }
   const mapEl = document.getElementById('map'); if (!mapEl) return;
   mapObj = L.map(mapEl).setView([49.2583, 4.0317], 12);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom:19, subdomains:'abcd', attribution:'© OpenStreetMap · © CARTO' }).addTo(mapObj);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap', className:'tuiles-douces' }).addTo(mapObj);
   const pts = [];
   arr.filter(b=>b.lat).forEach(b=>{
     const s = score(b), c = calc(b);
