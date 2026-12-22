@@ -478,6 +478,20 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
 .lm-row small{color:var(--muted);font-size:12px}.lm-row b{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:-.01em}.lm-row em{font-style:normal;color:var(--muted);font-size:12px}
 .lm-comp{margin-top:10px;border-radius:10px;padding:8px 11px;font-size:13px}
 .lm-comp.ok{background:var(--accent-soft);color:var(--accent)}.lm-comp.haut{background:#f7e1dc;color:#a8321f}.lm-comp.bas{background:var(--gold-soft);color:#7a5512}
+
+.chip.qrt{background:#e6eef4;color:#2f5873}
+.q-vide{text-align:center;padding:26px 10px}.q-vide p{max-width:560px;margin:0 auto 16px;color:#4c544e}
+.q-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.q-head>div:nth-child(2){flex:1;min-width:220px}
+.q-note{min-width:74px;text-align:center;color:#fff;border-radius:18px;padding:10px;font-family:var(--serif);font-size:30px;font-weight:600;line-height:1;box-shadow:0 8px 20px -8px rgba(0,0,0,.4)}
+.q-note small{display:block;font-family:Inter,sans-serif;font-size:11px;opacity:.9;margin-top:3px}
+.q-appr{font-family:var(--serif);font-size:22px;font-weight:600}
+.q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:8px}
+.q-cat{border:1px solid var(--line);background:#fff;border-radius:16px;padding:12px 14px}
+.q-top{display:flex;align-items:center;gap:8px}.q-ico{font-size:18px}.q-s{margin-left:auto;font-family:var(--serif);font-size:20px;font-weight:600}
+.q-bar{height:6px;background:#eeebe4;border-radius:99px;margin:8px 0 10px;overflow:hidden}.q-bar i{display:block;height:100%;border-radius:99px}
+.q-det{font-size:13px}.q-det span{color:var(--muted)}
+.q-n{font-size:11.5px;color:var(--muted);margin-top:6px}
 </style>
 </head>
 <body>
@@ -843,7 +857,7 @@ function cardHtml(b){
     </div>
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
-      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">Note auto ${sc(n.note)}/10</span>`:''})()}${(()=>{const o=derniereOffre(b);return o?`<span class="of-st ${o.statut}">${esc(lbl(OFFRE_ST,o.statut))} · ${eur(['contre','acceptee'].includes(o.statut)&&o.contre?o.contre:o.prix)}</span>`:''})()}${b.verif && b.verif.enLigne===false && b.statut!=='vendu' ? `<span class="chip warnc" title="Vérifié le ${new Date(b.verif.date).toLocaleDateString('fr-FR')}">Annonce disparue ?</span>` : ''}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
+      <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${b.quartier?.note!=null?`<span class="chip qrt" title="Score de quartier (commerces, transports, écoles, santé…)">Quartier ${sc(b.quartier.note)}/10</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">Note auto ${sc(n.note)}/10</span>`:''})()}${(()=>{const o=derniereOffre(b);return o?`<span class="of-st ${o.statut}">${esc(lbl(OFFRE_ST,o.statut))} · ${eur(['contre','acceptee'].includes(o.statut)&&o.contre?o.contre:o.prix)}</span>`:''})()}${b.verif && b.verif.enLigne===false && b.statut!=='vendu' ? `<span class="chip warnc" title="Vérifié le ${new Date(b.verif.date).toLocaleDateString('fr-FR')}">Annonce disparue ?</span>` : ''}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
       <div class="kpis">
         <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
         <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
@@ -898,7 +912,7 @@ function sortTable(i){
 }
 
 /* ---------- éditeur ---------- */
-const TABS = [['infos','Infos'],['visite','Visite'],['achat','Achat & marché'],['travaux','Rénovation'],['location','Location'],['compare','Longue durée vs Airbnb'],['revente','Revente'],['nego','Offre max'],['notes','Notes /10'],['avis','Avis & journal'],['suivi','Suivi après achat']];
+const TABS = [['infos','Infos'],['visite','Visite'],['achat','Achat & marché'],['travaux','Rénovation'],['location','Location'],['quartier','Quartier'],['compare','Longue durée vs Airbnb'],['revente','Revente'],['nego','Offre max'],['notes','Notes /10'],['avis','Avis & journal'],['suivi','Suivi après achat']];
 
 function openEditor(id){
   const b = id ? state.biens.find(x=>x.id===id) : null;
@@ -1108,6 +1122,9 @@ function renderEditor(){
       <button class="btn sm" onclick="addTravauxModele()">+ Postes types (cuisine, SDB, élec…)</button>
     </div>
     <div id="tabResult"></div>`;
+  }
+  else if (editTab==='quartier'){
+    body = quartierHtml(draft);
   }
   else if (editTab==='location'){
     body = `<div class="form">
@@ -3681,6 +3698,99 @@ async function loyerMarcheMaj(){
     </div>
     ${comp}
     <div class="hint" style="margin:8px 0 0">${r.maille?'Peu d\'annonces dans cette commune : estimation faite sur un groupe de communes voisines comparables. ':''}Loyers d'annonce de biens loués vides. Source : estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin (2025).</div>`;
+}
+
+
+/* ---------- Score de quartier (OpenStreetMap / Overpass) ---------- */
+const QCATS = [
+  { k:'transports', l:'Transports', w:2,   ideal:300, ico:'🚌', desc:'arrêts de bus, tram, gares' },
+  { k:'courses',    l:'Courses',    w:2,   ideal:400, ico:'🛒', desc:'supermarchés, épiceries, boulangeries' },
+  { k:'ecoles',     l:'Écoles',     w:1.5, ideal:500, ico:'🏫', desc:'crèches, écoles, collèges, lycées' },
+  { k:'sante',      l:'Santé',      w:1.5, ideal:500, ico:'⚕️', desc:'médecins, pharmacies, dentistes' },
+  { k:'sorties',    l:'Restos & cafés', w:1, ideal:400, ico:'☕', desc:'restaurants, cafés, bars' },
+  { k:'nature',     l:'Parcs & sport',  w:1, ideal:500, ico:'🌳', desc:'parcs, aires de jeux, salles de sport' }
+];
+const QRAYON = 1500;
+function qCat(t){
+  const a = t.amenity, sh = t.shop, hw = t.highway, rw = t.railway, le = t.leisure, pt = t.public_transport;
+  if (hw === 'bus_stop' || ['station','tram_stop','halt','subway_entrance'].includes(rw) || pt === 'platform' || pt === 'station') return 'transports';
+  if (['supermarket','convenience','bakery','butcher','greengrocer','mall','deli','cheese'].includes(sh) || a === 'marketplace') return 'courses';
+  if (['school','kindergarten','college','childcare'].includes(a)) return 'ecoles';
+  if (['doctors','pharmacy','hospital','clinic','dentist'].includes(a)) return 'sante';
+  if (['restaurant','cafe','bar','pub','fast_food'].includes(a)) return 'sorties';
+  if (['park','playground','sports_centre','fitness_centre','pitch','garden'].includes(le)) return 'nature';
+  return null;
+}
+async function overpass(lat, lon){
+  const R = QRAYON, A = `(around:${R},${lat},${lon})`;
+  const q = `[out:json][timeout:25];(
+    nwr${A}[amenity~"^(school|kindergarten|college|childcare|doctors|pharmacy|hospital|clinic|dentist|restaurant|cafe|bar|pub|fast_food|marketplace)$"];
+    nwr${A}[shop~"^(supermarket|convenience|bakery|butcher|greengrocer|mall|deli|cheese)$"];
+    node${A}[highway=bus_stop];
+    nwr${A}[railway~"^(station|tram_stop|halt|subway_entrance)$"];
+    nwr${A}[leisure~"^(park|playground|sports_centre|fitness_centre|garden)$"];
+  );out center tags;`;
+  for (const url of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try { const r = await fetch(url, { method:'POST', body:'data='+encodeURIComponent(q), headers:{'Content-Type':'application/x-www-form-urlencoded'} });
+      if (r.ok) return (await r.json()).elements || []; } catch(e){}
+  }
+  throw new Error('overpass');
+}
+async function calculerQuartier(){
+  const msg = document.getElementById('qMsg'); const say = t => { if (msg) msg.innerHTML = t; };
+  if (!draft) return;
+  const id = draft.id;
+  if (draft.lat == null || draft.lon == null){
+    say('Localisation du bien…');
+    const g = await geocodeQuery(geoQuery(draft)).catch(()=>null);
+    if (!draft || draft.id !== id) return;
+    if (!g){ say('Renseignez l\'adresse et la ville (onglet Infos) pour calculer le score de quartier.'); return; }
+    Object.assign(draft, g);
+  }
+  say('Recherche des commerces, transports, écoles… (quelques secondes)');
+  let els;
+  try { els = await overpass(draft.lat, draft.lon); }
+  catch(e){ say('Le service OpenStreetMap ne répond pas pour le moment, réessayez dans une minute.'); return; }
+  if (!draft || draft.id !== id) return;
+  const res = {}; QCATS.forEach(c => res[c.k] = { n:0, d:null, nom:'' });
+  for (const e of els){
+    const t = e.tags || {}, k = qCat(t); if (!k) continue;
+    const la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon; if (la == null) continue;
+    const d = distM(draft.lat, draft.lon, la, lo); if (d > QRAYON) continue;
+    const r = res[k]; r.n++;
+    if (r.d == null || d < r.d){ r.d = Math.round(d); r.nom = t.name || ''; r.type = t.amenity || t.shop || t.leisure || t.railway || (t.highway==='bus_stop'?'arrêt de bus':''); }
+  }
+  let tot = 0, tw = 0;
+  for (const c of QCATS){
+    const r = res[c.k];
+    const prox = r.d == null ? 0 : r.d <= c.ideal ? 10 : Math.max(0, 10 * (1 - (r.d - c.ideal) / (QRAYON - c.ideal)));
+    const dens = Math.min(10, r.n * (c.k==='transports'?1:2));
+    r.s = Math.round((prox * 0.75 + dens * 0.25) * 10) / 10;
+    tot += r.s * c.w; tw += c.w;
+  }
+  draft.quartier = { note: Math.round(tot / tw * 10) / 10, cats: res, date: new Date().toISOString(), precis: draft.geoType !== 'municipality' };
+  renderEditor();
+}
+function quartierHtml(d){
+  const q = d.quartier;
+  const appr = v => v >= 8 ? 'Excellent' : v >= 6.5 ? 'Très bien desservi' : v >= 5 ? 'Correct' : v >= 3 ? 'Peu de services' : 'Isolé';
+  const pied = m => m == null ? '—' : m < 60 ? '1 min à pied' : `${Math.round(m/80)} min à pied`;
+  if (!q) return `<div class="q-vide"><p>Le score de quartier regarde ce qu'il y a <b>à moins de 1,5 km</b> du bien : transports, courses, écoles, santé, restaurants, parcs. Il donne une note sur 10 et la distance à pied du plus proche dans chaque catégorie.</p>
+    <button class="btn primary" onclick="calculerQuartier()">Calculer le score de quartier</button><p class="hint" id="qMsg"></p></div>`;
+  return `<div class="q-head">
+      <div class="q-note" style="background:${scoreColor(q.note)}">${sc(q.note)}<small>/10</small></div>
+      <div><div class="q-appr">${appr(q.note)}</div><div class="hint" style="margin:2px 0 0">Calculé le ${new Date(q.date).toLocaleDateString('fr-FR')} dans un rayon de 1,5 km${q.precis===false?' · <b>position approximative</b> (centre de la commune) : précisez l\'adresse pour un score plus juste':''}</div></div>
+      <button class="btn sm" onclick="calculerQuartier()">Recalculer</button>
+    </div>
+    <p class="hint" id="qMsg"></p>
+    <div class="q-grid">${QCATS.map(c => { const r = q.cats[c.k] || {}; return `<div class="q-cat">
+      <div class="q-top"><span class="q-ico">${c.ico}</span><b>${c.l}</b><span class="q-s" style="color:${scoreColor(r.s)}">${r.s==null?'—':sc(r.s)}</span></div>
+      <div class="q-bar"><i style="width:${(r.s||0)*10}%;background:${scoreColor(r.s)}"></i></div>
+      <div class="q-det">${r.d==null?`Aucun à moins de 1,5 km`:`Le plus proche : <b>${r.d} m</b> · ${pied(r.d)}${r.nom?`<br><span>${esc(r.nom)}</span>`:''}`}</div>
+      <div class="q-n">${r.n||0} à moins de 1,5 km · ${c.desc}</div>
+    </div>`; }).join('')}</div>
+    ${d.lat!=null?`<p class="hint">Voir le quartier : <a href="https://maps.apple.com/?ll=${d.lat},${d.lon}&z=16" target="_blank" rel="noopener">Plans</a> · <a href="https://www.google.com/maps/@${d.lat},${d.lon},16z" target="_blank" rel="noopener">Google Maps</a> · <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${d.lat},${d.lon}" target="_blank" rel="noopener">Street View</a></p>`:''}
+    <p class="hint">Données OpenStreetMap (contributeurs bénévoles) : très complètes en ville, parfois incomplètes à la campagne. Pensez à <b>Enregistrer</b> pour garder le score.</p>`;
 }
 
 /* ---------- init ---------- */
