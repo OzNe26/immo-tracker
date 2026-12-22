@@ -362,6 +362,22 @@ body{background:linear-gradient(#0f2a21 0 var(--hdrH,67px),var(--bg) var(--hdrH,
 .stat[onclick]{cursor:pointer}
 .stat.on{background:rgba(255,255,255,.18);border-color:rgba(229,199,127,.75);box-shadow:0 0 0 1px rgba(229,199,127,.5)}
 .stat.on .l::after{content:" · filtre actif";color:#e5c77f}
+
+.cmp-pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.cmp-pick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;cursor:pointer;font-weight:600;font-size:13px}
+.cmp-pick button small{color:var(--muted);font-weight:500}
+.cmp-pick button.on{background:var(--accent);border-color:var(--accent);color:#fff}.cmp-pick button.on small{color:rgba(255,255,255,.75)}
+table.cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;table-layout:fixed;min-width:560px}
+table.cmp th:first-child,table.cmp td.cmp-l{width:160px}
+table.cmp th{vertical-align:top;padding:0 8px 12px;text-align:left}
+.cmp-ph{height:110px;border-radius:12px;background:#e4ebe3 center/cover;margin-bottom:8px}
+.cmp-t{font-family:var(--serif);font-size:16px;font-weight:600;line-height:1.2}
+.cmp-v{color:var(--muted);font-size:12.5px;margin:2px 0 8px}
+table.cmp td{padding:8px;border-bottom:1px solid var(--line)}
+td.cmp-l{color:var(--muted);font-weight:600;font-size:12.5px}
+table.cmp td.best{background:var(--accent-soft);color:var(--accent);font-weight:700}
+tr.cmp-sec td{padding:16px 8px 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border-bottom:0}
+tr.cmp-tot td{border-bottom:0;padding-top:12px;font-size:15px}
 </style>
 </head>
 <body>
@@ -387,6 +403,8 @@ body{background:linear-gradient(#0f2a21 0 var(--hdrH,67px),var(--bg) var(--hdrH,
     <div class="menu-list" role="menu">
       <button role="menuitem" id="btnStrat" onclick="openStrategie()">Stratégie</button>
       <button role="menuitem" id="btnOffres" onclick="openOffres()">Nos offres</button>
+      <hr>
+      <button role="menuitem" onclick="openComparer()">Comparer des biens</button>
       <hr>
       <button role="menuitem" id="btnRdt" onclick="openRendement()">Simulateur de rendement</button>
       <button role="menuitem" onclick="openCapacite()">Capacité d'emprunt</button>
@@ -3410,6 +3428,81 @@ function avlMaj(){
       <tbody>${durs.map((d,i)=>`<tr><th>${d} ans</th>${grid[i].map((g,j)=>cell(g,d,vars[j])).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="hint" style="margin-top:4px"><span style="color:#1f7a3f">■</span> Achat plus avantageux · <span style="color:#3c5aaa">■</span> Location plus avantageuse · <span style="color:#9aa29c">■</span> Quasi neutre (moins de 2 000 €)</div>
     <p class="hint">Méthode : le locataire place son apport et la différence entre ce que paierait le propriétaire et son loyer, au taux d'épargne choisi. Le capital remboursé n'est pas un coût : il revient au propriétaire à la revente. Résidence principale : pas d'impôt sur la plus-value.</p>`;
+}
+
+/* ---------- Comparateur côte à côte ---------- */
+let cmpSel = null;
+function openComparer(){
+  draft = null;
+  const biens = state.biens.filter(b => b.statut !== 'vendu');
+  if (!cmpSel) cmpSel = [...biens].filter(b=>b.statut!=='abandonne').sort((a,b)=>(score(b)??-1)-(score(a)??-1)).slice(0,3).map(b=>b.id);
+  cmpSel = cmpSel.filter(id => biens.some(b=>b.id===id));
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Comparer des biens</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
+  <div class="modal-body">
+    <p class="hint" style="margin-top:0">Choisissez jusqu'à 4 biens. Le meilleur chiffre de chaque ligne est surligné en vert.</p>
+    <div class="cmp-pick">${biens.map(b=>`<button class="${cmpSel.includes(b.id)?'on':''}" onclick="cmpToggle('${b.id}')">${esc(b.titre||'Sans titre')}${b.ville?` <small>${esc(b.ville)}</small>`:''}</button>`).join('')}</div>
+    <div id="cmpRes"></div>
+  </div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow='hidden';
+  cmpMaj();
+}
+function cmpToggle(id){
+  if (cmpSel.includes(id)) cmpSel = cmpSel.filter(x=>x!==id);
+  else { if (cmpSel.length >= 4){ toast('4 biens maximum'); return; } cmpSel.push(id); }
+  openComparer();
+}
+function cmpMaj(){
+  const el = document.getElementById('cmpRes'); if (!el) return;
+  const bs = cmpSel.map(id => state.biens.find(b=>b.id===id)).filter(Boolean);
+  if (bs.length < 2){ el.innerHTML = `<div class="result-box" style="margin-top:14px">Sélectionnez au moins 2 biens.</div>`; return; }
+  const D = bs.map(b => { const c = calc(b); let f = null; try { f = fisc(b).loc; } catch(e){} return { b, c, f, om: offreMax(b), ck: checkStats(b), ec: ecartMarche(b), s: score(b), na: noteAuto(b) }; });
+  const dpeRank = l => l ? 'GFEDCBA'.indexOf(l) : null;
+  // [libellé, valeur numérique, affichage, sens : 1 = plus grand meilleur, -1 = plus petit meilleur, 0 = pas de comparaison]
+  const rows = [
+    ['Note', d=>d.s, d=>d.s==null?'—':`<b style="color:${scoreColor(d.s)}">${sc(d.s)}/10</b>`, 1],
+    ['Note automatique', d=>d.na?.note, d=>d.na?sc(d.na.note)+'/10':'—', 1],
+    ['Statut', null, d=>`<span class="chip s-${d.b.statut}">${lbl(STATUTS,d.b.statut)}</span>`, 0],
+    ['Stratégie', null, d=>lbl(STRATS,d.b.strategie), 0],
+    ['Type', null, d=>esc([d.b.type, d.b.pieces?'T'+d.b.pieces:''].filter(Boolean).join(' · '))||'—', 0],
+    ['Surface', d=>n(d.b.surface)||null, d=>d.b.surface?d.b.surface+' m²':'—', 1],
+    ['DPE', d=>dpeRank(d.b.dpe), d=>d.b.dpe?dpeBadge(d.b.dpe):'—', 1],
+    ['sec','Achat'],
+    ['Prix d\'achat', d=>d.c.prixAchat||null, d=>eur(d.c.prixAchat), -1],
+    ['Prix / m²', d=>d.c.prixM2, d=>eur(d.c.prixM2), -1],
+    ['vs marché', d=>d.ec, d=>d.ec==null?'—':(d.ec>=0?'+':'')+pct(d.ec), -1],
+    ['Travaux', d=>d.c.travaux+d.c.imprevus, d=>eur(d.c.travaux+d.c.imprevus), -1],
+    ['Coût total', d=>d.c.coutTotal||null, d=>eur(d.c.coutTotal), -1],
+    ['Offre max', d=>d.om.best, d=>eur(d.om.best), 0],
+    ['Négociation nécessaire', d=>d.om.nego, d=>d.om.nego==null?'—':d.om.nego>=0?'Aucune':pct(d.om.nego), 1],
+    ['Mensualité', d=>d.c.mensualite, d=>eur(d.c.mensualite), -1],
+    ['sec','Location'],
+    ['Loyer', d=>n(d.b.loyer)||null, d=>eur(n(d.b.loyer)||null), 1],
+    ['Rendement brut', d=>d.c.rendBrut, d=>pct(d.c.rendBrut), 1],
+    ['Rendement net', d=>d.c.rendNet, d=>pct(d.c.rendNet), 1],
+    ['Cash-flow / mois', d=>d.c.cashflow, d=>d.c.cashflow==null?'—':`<span class="${d.c.cashflow>=0?'pos':'neg'}">${eur(d.c.cashflow)}</span>`, 1],
+    ['Cash-flow après impôt', d=>d.f?.cfNet, d=>d.f?eur(d.f.cfNet):'—', 1],
+    ['sec','Revente'],
+    ['Prix de revente', d=>n(d.b.prixRevente)||null, d=>eur(n(d.b.prixRevente)||null), 0],
+    ['Marge', d=>d.c.marge, d=>d.c.marge==null?'—':`<span class="${d.c.marge>=0?'pos':'neg'}">${eur(d.c.marge)}</span>`, 1],
+    ['Marge %', d=>d.c.margePct, d=>pct(d.c.margePct), 1],
+    ['sec','Visite'],
+    ['Problèmes relevés', d=>d.ck.ok+d.ck.warn+d.ck.bad?d.ck.bad:null, d=>d.ck.ok+d.ck.warn+d.ck.bad?(d.ck.bad?`<span class="neg">${d.ck.bad}</span>`:'<span class="pos">Aucun</span>'):'—', -1],
+    ['Date de visite', null, d=>d.b.dateVisite?new Date(d.b.dateVisite).toLocaleDateString('fr-FR'):'—', 0]
+  ];
+  const head = `<tr><th></th>${D.map(d=>{const ph=photosOf(d.b)[0];return `<th><div class="cmp-ph" style="${ph?`background-image:url('${esc(ph)}')`:''}"></div><div class="cmp-t">${esc(d.b.titre||'Sans titre')}</div><div class="cmp-v">${esc(d.b.ville||'')}</div><button class="btn sm" onclick="closeEditor(true);openEditor('${d.b.id}')">Ouvrir la fiche</button></th>`}).join('')}</tr>`;
+  const body = rows.map(r => {
+    if (r[0]==='sec') return `<tr class="cmp-sec"><td colspan="${D.length+1}">${r[1]}</td></tr>`;
+    const [l, val, aff, sens] = r;
+    const vals = val ? D.map(d => { const v = val(d); return v==null||isNaN(v) ? null : v; }) : D.map(()=>null);
+    const ok = vals.filter(v=>v!=null);
+    const best = sens && ok.length >= 2 && new Set(ok).size > 1 ? (sens>0 ? Math.max(...ok) : Math.min(...ok)) : null;
+    if (vals.every(v=>v==null) && val && D.every(d=>aff(d)==='—')) return '';
+    return `<tr><td class="cmp-l">${l}</td>${D.map((d,i)=>`<td class="${best!=null&&vals[i]===best?'best':''}">${aff(d)}</td>`).join('')}</tr>`;
+  }).join('');
+  const victoires = D.map((d,i)=>rows.filter(r=>r[0]!=='sec'&&r[1]&&r[3]).reduce((s,[,val,,sens])=>{const vs=D.map(x=>val(x)).map(v=>v==null||isNaN(v)?null:v);const ok=vs.filter(v=>v!=null);if(ok.length<2||new Set(ok).size<2)return s;const b=sens>0?Math.max(...ok):Math.min(...ok);return s+(vs[i]===b?1:0)},0));
+  const mx = Math.max(...victoires);
+  el.innerHTML = `<div class="table-wrap"><table class="cmp">${head}${body}
+    <tr class="cmp-tot"><td class="cmp-l">Lignes gagnées</td>${victoires.map(v=>`<td class="${v===mx?'best':''}"><b>${v}</b>${v===mx?' ★':''}</td>`).join('')}</tr></table></div>`;
 }
 
 /* ---------- init ---------- */
