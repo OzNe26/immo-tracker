@@ -384,8 +384,7 @@ label.f{font-size:12.5px;color:#4c544e;font-weight:600}
   </div>
   <button class="btn ghost" id="btnOffres" onclick="openOffres()" title="Suivi des offres">Offres</button>
   <button class="btn ghost" id="btnStrat" onclick="openStrategie()" title="Votre stratégie d'investissement">Stratégie</button>
-  <button class="btn ghost" id="btnLink" onclick="openLinkAdder()" title="Ajouter une annonce en collant son lien">Ajouter un lien</button>
-  <button class="btn primary" id="btnNew">+ Nouveau bien</button>
+  <button class="btn primary" id="btnNew" title="Ajouter une annonce en collant son lien">+ Ajouter un bien</button>
   <input type="file" id="fileImport" accept=".json,application/json" hidden>
 </header>
 
@@ -674,7 +673,7 @@ function renderList(){
   const arr = filtered();
   const el = $('#list');
   if (!state.biens.length){
-    el.innerHTML = `<div class="empty"><h3>Aucun bien pour l'instant</h3><p>Ajoutez votre premier bien repéré avec « + Nouveau bien ».</p><button class="btn primary" onclick="openEditor()">+ Nouveau bien</button></div>`;
+    el.innerHTML = `<div class="empty"><h3>Aucun bien pour l'instant</h3><p>Collez le lien d'une annonce pour ajouter votre premier bien.</p><button class="btn primary" onclick="openLinkAdder()">+ Ajouter un bien</button></div>`;
     return;
   }
   if (!arr.length){ el.innerHTML = `<div class="empty">Aucun bien ne correspond aux filtres.</div>`; return; }
@@ -1387,12 +1386,13 @@ async function lireAnnonce(url){
 }
 function openLinkAdder(){
   draft = null;
-  $('#modal').innerHTML = `<div class="modal-head"><h2>Ajouter une annonce avec un lien</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Ajouter un bien</h2><button class="btn sm" onclick="closeEditor()">Fermer</button></div>
     <div class="modal-body" style="min-height:0">
       <p class="hint" style="margin-top:0">Collez le lien de l'annonce (Leboncoin, MoteurImmo, SeLoger, Bien'ici…). L'outil récupère automatiquement ce qu'il peut.</p>
       <div style="display:flex;gap:8px"><input id="linkIn" type="url" placeholder="https://www.leboncoin.fr/ad/…" autocomplete="off">
       <button class="btn primary" id="linkGo" onclick="addFromLink()">Ajouter</button></div>
       <p class="hint" id="linkMsg" style="margin-top:10px"></p>
+      <p class="hint" style="margin:14px 0 0">Pas d'annonce en ligne ? <a href="#" onclick="event.preventDefault();closeEditor(true);openEditor()" style="color:var(--accent);font-weight:600">Remplir la fiche à la main</a></p>
     </div>`;
   $('#ov').classList.add('open'); document.body.style.overflow='hidden';
   const inp = document.getElementById('linkIn');
@@ -3405,7 +3405,7 @@ function renderFilters(){
 }
 function renderAll(){ renderFilters(); renderList(); }
 
-$('#btnNew').onclick = () => openEditor();
+$('#btnNew').onclick = () => openLinkAdder();
 $('#btnMenu').onclick = e => { e.stopPropagation(); $('#menuOutils').classList.remove('open'); $('#menu').classList.toggle('open'); };
 $('#btnOutils').onclick = e => { e.stopPropagation(); $('#menu').classList.remove('open'); $('#menuOutils').classList.toggle('open'); };
 document.addEventListener('click', e => { if (!e.target.closest('#btnMenu,#btnOutils')) { $('#menu').classList.remove('open'); $('#menuOutils').classList.remove('open'); } });
