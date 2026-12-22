@@ -3964,8 +3964,7 @@ function demarrerVisite(id){
   let el = document.getElementById('visite');
   if (!el){ el = document.createElement('div'); el.id = 'visite'; document.body.appendChild(el); }
   document.body.style.overflow = 'hidden';
-  if (!visMoi()) return visQui();
-  renderVisite();
+  visQui();
 }
 function choisirVisite(){
   const l = state.biens.filter(b => !['vendu','abandonne','achete'].includes(b.statut));
@@ -3977,7 +3976,10 @@ function choisirVisite(){
 }
 function visQui(){
   const el = document.getElementById('visite');
-  el.innerHTML = `<div class="vis-qui"><h2>Qui fait la visite ?</h2>${(state.settings.membres||['Enzo','Noé']).map(m => `<button class="btn primary" onclick="try{localStorage.setItem('immotrack-moi',${JSON.stringify(m).replace(/"/g,'&quot;')})}catch(e){};renderVisite()">${esc(m)}</button>`).join('')}
+  const mb = state.settings.membres || ['Enzo','Noé'];
+  const choix = mb.length > 1 ? [...mb, mb.slice(0,-1).join(', ') + ' et ' + mb[mb.length-1]] : mb;
+  const der = visMoi();
+  el.innerHTML = `<div class="vis-qui"><h2>Qui fait la visite ?</h2>${choix.map(m => `<button class="btn ${m===der?'primary':''}" onclick="try{localStorage.setItem('immotrack-moi',${JSON.stringify(m).replace(/"/g,'&quot;')})}catch(e){};renderVisite()">${esc(m)}</button>`).join('')}
     <button class="btn" onclick="quitterVisite()">Annuler</button></div>`;
 }
 function quitterVisite(){
