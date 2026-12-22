@@ -495,6 +495,59 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
 
 .rdt-from{background:var(--gold-soft);border:1px solid #ecdcb4;border-radius:14px;padding:10px 12px;margin-bottom:4px}
 .rdt-from select{background-color:#fff}
+
+/* ===== Mode visite ===== */
+#visite{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;animation:rise .2s ease-out}
+.vis-head{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:linear-gradient(150deg,#0f2a21,#17624a);color:#fff}
+.vis-x{background:rgba(255,255,255,.12);border:0;color:#fff;width:38px;height:38px;border-radius:12px;font-size:16px;cursor:pointer;flex:none}
+.vis-tt{flex:1;min-width:0}.vis-tt b{display:block;font-family:var(--serif);font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vis-tt small{color:rgba(255,255,255,.7);font-size:12px}
+.vis-saved{color:#bff0d6;opacity:0;transition:opacity .3s;margin-left:4px}.vis-saved.on{opacity:1}
+.vis-cnt{display:flex;gap:4px}.vis-cnt span{min-width:26px;text-align:center;border-radius:8px;padding:3px 5px;font-weight:700;font-size:13px}
+.vis-cnt .g{background:#1f7a3f}.vis-cnt .o{background:#d0752c}.vis-cnt .r{background:#b42c2c}
+.vis-steps{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);scrollbar-width:none;flex:none}
+.vis-steps::-webkit-scrollbar{display:none}
+.vis-steps button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 13px;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer}
+.vis-steps button small{font-weight:500;opacity:.8}
+.vis-steps button.done{border-color:#bfe0cc;color:var(--accent)}
+.vis-steps button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.vis-body{flex:1;overflow-y:auto;padding:14px 14px 24px;-webkit-overflow-scrolling:touch;max-width:760px;width:100%;margin:0 auto;box-sizing:border-box}
+.vis-item{background:#fff;border:1px solid var(--line);border-left:5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.vis-item.ok{border-left-color:#1f7a3f}.vis-item.warn{border-left-color:#d0752c}.vis-item.bad{border-left-color:#b42c2c}
+.vis-l{font-weight:600;font-size:15px;margin-bottom:10px}
+.vis-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.vis-btns button{border:1px solid var(--line);background:#faf8f3;border-radius:12px;padding:12px 4px;font-weight:600;font-size:13.5px;cursor:pointer;color:var(--ink)}
+.vis-com{margin-top:8px}
+.vis-txt{position:relative}.vis-txt textarea{width:100%;box-sizing:border-box;padding-right:52px;font-size:15px;resize:vertical}
+.vis-mic{position:absolute;right:6px;top:6px;width:40px;height:40px;border-radius:12px;border:0;background:var(--accent-soft);font-size:18px;cursor:pointer}
+.vis-mic.rec{background:#b42c2c;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.vis-note,.vis-bilan label,.vis-photos label{display:block}
+.vis-note{margin-top:14px}.vis-note label,.vis-bilan label,.vis-photos label{font-weight:700;font-size:13px;color:var(--accent);margin:16px 0 6px}
+.vis-photos{margin-top:12px}
+.vis-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.vis-ph{aspect-ratio:1;border-radius:12px;background:#e6ebe4 center/cover;position:relative;cursor:zoom-in}
+.vis-ph.vide{background:#eee url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='1.5'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center/40% no-repeat}
+.vis-ph button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:12px;cursor:pointer}
+.vis-nav{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:#fff;border-top:1px solid var(--line);flex:none}
+.vis-nav .btn{padding:13px 10px;font-size:15px;justify-content:center;text-align:center}
+.vis-cam{position:relative;overflow:hidden;background:var(--gold)!important;border-color:var(--gold)!important;color:#1d1606!important;font-weight:700}
+.vis-cam input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.vis-big{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.vis-big div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:12px;color:var(--muted)}
+.vis-big b{display:block;font-family:var(--serif);font-size:26px;color:var(--ink)}.vis-big b.g{color:#1f7a3f}.vis-big b.o{color:#d0752c}.vis-big b.r{color:#b42c2c}
+.vis-pb{background:#f7e1dc;border-radius:14px;padding:10px 12px;margin-top:12px;color:#7d2416;font-size:14px}.vis-pb b{display:block;margin-bottom:4px}.vis-pb span{color:#555}
+.vis-res{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.vis-res button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 0;font-weight:700;cursor:pointer}
+.vis-res button.on{color:#fff;border-color:transparent}
+.vis-fin{width:100%;margin-top:20px;padding:14px;font-size:16px}
+.vis-qui{margin:auto;text-align:center;display:flex;flex-direction:column;gap:10px;padding:30px;min-width:240px}
+.vis-qui h2{font-family:var(--serif)}
+.vis-qui .btn{padding:14px;font-size:16px}
+.vis-cta{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:linear-gradient(135deg,#0f2a21,#17624a);color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.vis-cta b{display:block;font-family:var(--serif);font-size:18px}.vis-cta span{font-size:13px;color:rgba(255,255,255,.75)}
+.vis-cta .btn.primary{background:var(--gold);border-color:var(--gold);color:#1d1606}
+.vis-pick{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px;cursor:pointer}
+.vis-pick b{display:block}.vis-pick small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -522,6 +575,7 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
       <button role="menuitem" id="btnOffres" onclick="openOffres()">Nos offres</button>
       <hr>
       <button role="menuitem" onclick="openComparer()">Comparer des biens</button>
+      <button role="menuitem" onclick="choisirVisite()">Mode visite</button>
       <hr>
       <button role="menuitem" id="btnRdt" onclick="openRendement()">Simulateur de rendement</button>
       <button role="menuitem" onclick="openCapacite()">Capacité d'emprunt</button>
@@ -1187,6 +1241,7 @@ function renderEditor(){
     </div>`;
   renderSummary();
   if (editTab==='location') loyerMarcheMaj();
+  if (editTab==='visite') visChargerPhotos(document.getElementById('modal'));
 }
 
 function switchTab(k){ editTab=k; renderEditor(); }
@@ -2081,6 +2136,10 @@ function checklistHtml(d){
       <input class="ck-com" data-p="checklist.${id}.c" value="${esc(cur.c||'')}" placeholder="Commentaire…"></div>`;
   };
   return `<div class="ck-stats"><span style="color:#1f7a3f">✔ ${s.ok} OK</span><span style="color:#d0752c">● ${s.warn} à surveiller</span><span style="color:#b42c2c">✖ ${s.bad} problème${s.bad>1?'s':''}</span><span style="color:var(--muted)">${s.total-s.ok-s.warn-s.bad} non vérifié${s.total-s.ok-s.warn-s.bad>1?'s':''}</span></div>
+  ${d._isNew?'':`<div class="vis-cta"><div><b>Mode visite</b><span>Plein écran sur téléphone, pièce par pièce, avec photos et dictée. Tout est enregistré en direct.</span></div><button class="btn primary" onclick="demarrerVisite('${d.id}')">Démarrer la visite</button></div>`}
+  ${(d.visitePhotos||[]).length?`<h4 class="sec">Photos de visite (${d.visitePhotos.length})</h4><div class="vis-grid">${d.visitePhotos.map(p=>`<div class="vis-ph" data-pid="${p.id}" data-bid="${d.id}" title="${esc(p.etape||'')} · ${esc(p.auteur||'')}" onclick="visVoirPhoto('${p.id}','${d.id}')"></div>`).join('')}</div>`:''}
+  ${Object.entries(d.visiteNotes||{}).filter(([,v])=>v&&v.trim()).length?`<h4 class="sec">Remarques de visite</h4>${Object.entries(d.visiteNotes).filter(([,v])=>v&&v.trim()).map(([k,v])=>`<p style="margin:4px 0"><b>${esc(k)} :</b> ${esc(v)}</p>`).join('')}`:''}
+  ${d.ressentiVisite&&Object.values(d.ressentiVisite).some(Boolean)?`<p style="margin:8px 0"><b>Ressenti :</b> ${Object.entries(d.ressentiVisite).filter(([,v])=>v).map(([k,v])=>`${esc(k)} ${v}/10`).join(' · ')}</p>`:''}
   <p class="hint">À remplir pendant la visite, sur téléphone. Cliquez à nouveau sur un état pour l'effacer.</p>
   ${CHECKLIST.map(([cat,items])=>`<h4 class="sec">${cat}</h4>${items.map(([id,l])=>row(id,l)).join('')}`).join('')}
   <h4 class="sec">Points personnalisés</h4>
@@ -3818,6 +3877,192 @@ function quartierHtml(d){
     </div>`; }).join('')}</div>
     ${d.lat!=null?`<p class="hint">Voir le quartier : <a href="https://maps.apple.com/?ll=${d.lat},${d.lon}&z=16" target="_blank" rel="noopener">Plans</a> · <a href="https://www.google.com/maps/@${d.lat},${d.lon},16z" target="_blank" rel="noopener">Google Maps</a> · <a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${d.lat},${d.lon}" target="_blank" rel="noopener">Street View</a></p>`:''}
     <p class="hint">Données OpenStreetMap (contributeurs bénévoles) : très complètes en ville, parfois incomplètes à la campagne. Pensez à <b>Enregistrer</b> pour garder le score.</p>`;
+}
+
+/* ---------- Mode visite (téléphone) ---------- */
+const VIS_ETAPES = [...CHECKLIST.map(([cat, items]) => ({ t: cat, items })), { t: 'Bilan', bilan: true }];
+const PH_BASE = FB_URL.replace(/state\.json$/, 'photos/');
+let vis = null;              // { id, step }
+const photoCache = {};
+function visBien(){ return vis && state.biens.find(b => b.id === vis.id); }
+function visMoi(){ try { return localStorage.getItem('immotrack-moi') || ''; } catch(e){ return ''; } }
+function visSauver(){
+  const b = visBien(); if (!b) return;
+  b.updatedAt = new Date().toISOString(); save();
+  clearTimeout(visSauver._t); visSauver._t = setTimeout(() => { try { renderAll(); } catch(e){} }, 400);
+  const s = document.getElementById('visSaved'); if (s){ s.textContent = 'Enregistré'; s.classList.add('on'); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove('on'), 1400); }
+}
+function demarrerVisite(id){
+  if (!id) return choisirVisite();
+  if (draft && draft.id === id && !draft._isNew && draftDirty()){
+    if (!confirm('Enregistrer les modifications de la fiche avant de démarrer la visite ?')) return;
+    saveBien();
+  }
+  closeEditor(true);
+  vis = { id, step: 0 };
+  let el = document.getElementById('visite');
+  if (!el){ el = document.createElement('div'); el.id = 'visite'; document.body.appendChild(el); }
+  document.body.style.overflow = 'hidden';
+  if (!visMoi()) return visQui();
+  renderVisite();
+}
+function choisirVisite(){
+  const l = state.biens.filter(b => !['vendu','abandonne','achete'].includes(b.statut));
+  $('#modal').innerHTML = `<div class="modal-head"><h2>Mode visite</h2><button class="btn sm" onclick="closeEditor(true)">Fermer</button></div>
+  <div class="modal-body"><p class="hint" style="margin-top:0">Quel bien visitez-vous ?</p>
+  ${l.map(b => { const ph = photosOf(b)[0]; return `<button class="vis-pick" onclick="demarrerVisite('${b.id}')"><span class="of-thumb" style="${ph?`background-image:url('${esc(ph)}')`:''}"></span><span><b>${esc(b.titre||'Sans titre')}</b><small>${esc([b.adresse,b.ville].filter(Boolean).join(', '))}</small></span></button>`; }).join('') || '<p class="hint">Aucun bien en cours.</p>'}
+  </div>`;
+  $('#ov').classList.add('open'); document.body.style.overflow = 'hidden';
+}
+function visQui(){
+  const el = document.getElementById('visite');
+  el.innerHTML = `<div class="vis-qui"><h2>Qui fait la visite ?</h2>${(state.settings.membres||['Enzo','Noé']).map(m => `<button class="btn primary" onclick="try{localStorage.setItem('immotrack-moi',${JSON.stringify(m).replace(/"/g,'&quot;')})}catch(e){};renderVisite()">${esc(m)}</button>`).join('')}
+    <button class="btn" onclick="quitterVisite()">Annuler</button></div>`;
+}
+function quitterVisite(){
+  const el = document.getElementById('visite'); if (el) el.remove();
+  if (visRec) try { visRec.stop(); } catch(e){}
+  vis = null; document.body.style.overflow = ''; renderAll();
+}
+function visEtape(i){ vis.step = Math.max(0, Math.min(VIS_ETAPES.length - 1, i)); renderVisite(); document.querySelector('#visite .vis-body')?.scrollTo(0, 0); }
+function renderVisite(){
+  const b = visBien(), el = document.getElementById('visite'); if (!b || !el) return quitterVisite();
+  const E = VIS_ETAPES[vis.step], s = checkStats(b);
+  const fait = et => et.items ? et.items.filter(([id]) => b.checklist?.[id]?.s).length : 0;
+  const head = `<div class="vis-head">
+      <button class="vis-x" onclick="quitterVisite()" aria-label="Quitter">✕</button>
+      <div class="vis-tt"><b>${esc(b.titre||'Visite')}</b><small>${esc(b.ville||'')} · visite par ${esc(visMoi())} <span id="visSaved" class="vis-saved"></span></small></div>
+      <div class="vis-cnt"><span class="g">${s.ok}</span><span class="o">${s.warn}</span><span class="r">${s.bad}</span></div>
+    </div>
+    <div class="vis-steps">${VIS_ETAPES.map((et, i) => `<button class="${i===vis.step?'on':''} ${et.items && fait(et)===et.items.length?'done':''}" onclick="visEtape(${i})">${esc(et.t)}${et.items?` <small>${fait(et)}/${et.items.length}</small>`:''}</button>`).join('')}</div>`;
+  let body = '';
+  if (!E.bilan){
+    const items = [...E.items, ...(vis.step === 0 ? [] : [])];
+    body = items.map(([id, l]) => visItem(b, id, l)).join('')
+      + (vis.step === VIS_ETAPES.length - 2 ? (b.customChecks||[]).map(c => visItem(b, c.id, c.label)).join('') : '')
+      + visPhotosBloc(b, E.t)
+      + `<div class="vis-note"><label>Remarques « ${esc(E.t)} »</label>${visTexte('vn-'+vis.step, (b.visiteNotes||{})[E.t]||'', `visNote(${JSON.stringify(E.t).replace(/"/g,'&quot;')}, this.value)`)}</div>`;
+  } else {
+    body = `<div class="vis-bilan">
+        <div class="vis-big"><div><b class="g">${s.ok}</b>OK</div><div><b class="o">${s.warn}</b>à surveiller</div><div><b class="r">${s.bad}</b>problème${s.bad>1?'s':''}</div><div><b>${s.total-s.ok-s.warn-s.bad}</b>non vérifiés</div></div>
+        ${s.bad ? `<div class="vis-pb"><b>Problèmes relevés</b>${VIS_ETAPES.filter(e=>e.items).flatMap(e=>e.items).concat((b.customChecks||[]).map(c=>[c.id,c.label])).filter(([id])=>b.checklist?.[id]?.s==='bad').map(([id,l])=>`<div>✖ ${esc(l)}${b.checklist[id].c?` : <span>${esc(b.checklist[id].c)}</span>`:''}</div>`).join('')}</div>` : ''}
+        <label>Votre ressenti global</label>
+        <div class="vis-res">${[1,2,3,4,5,6,7,8,9,10].map(i => `<button class="${b.ressentiVisite?.[visMoi()]===i?'on':''}" style="${b.ressentiVisite?.[visMoi()]===i?'background:'+scoreColor(i):''}" onclick="visRessenti(${i})">${i}</button>`).join('')}</div>
+        <label>Points forts</label>${visTexte('vpf', b.pointsForts||'', "visChamp('pointsForts', this.value)")}
+        <label>Points faibles / risques</label>${visTexte('vpw', b.pointsFaibles||'', "visChamp('pointsFaibles', this.value)")}
+        ${visPhotosBloc(b, null)}
+        <button class="btn primary vis-fin" onclick="terminerVisite()">Terminer la visite</button>
+      </div>`;
+  }
+  const nav = `<div class="vis-nav">
+      <button class="btn" ${vis.step===0?'disabled':''} onclick="visEtape(${vis.step-1})">‹ Précédent</button>
+      <label class="btn vis-cam">📷 Photo<input type="file" accept="image/*" capture="environment" multiple onchange="visPhoto(this)"></label>
+      ${E.bilan ? `<button class="btn primary" onclick="terminerVisite()">Terminer</button>` : `<button class="btn primary" onclick="visEtape(${vis.step+1})">Suivant ›</button>`}
+    </div>`;
+  el.innerHTML = head + `<div class="vis-body">${body}</div>` + nav;
+  visChargerPhotos();
+}
+function visItem(b, id, l){
+  const cur = b.checklist?.[id] || {};
+  return `<div class="vis-item ${cur.s||''}">
+    <div class="vis-l">${esc(l)}</div>
+    <div class="vis-btns">${CK_STATES.map(([k,t,c]) => `<button class="${cur.s===k?'on':''}" style="${cur.s===k?`background:${c};border-color:${c};color:#fff`:''}" onclick="visCheck('${id}','${k}')">${k==='ok'?'✓ OK':k==='warn'?'● À surveiller':'✖ Problème'}</button>`).join('')}</div>
+    ${cur.s && cur.s !== 'ok' || cur.c ? `<div class="vis-com">${visTexte('vc-'+id, cur.c||'', `visCom('${id}', this.value)`, 'Préciser (ou dicter)…', 1)}</div>` : ''}
+  </div>`;
+}
+function visTexte(id, val, onchange, ph = 'Écrire ou dicter…', rows = 2){
+  return `<div class="vis-txt"><textarea id="${id}" rows="${rows}" placeholder="${esc(ph)}" oninput="${onchange}">${esc(val)}</textarea><button class="vis-mic" onclick="visDicter('${id}')" title="Dicter">🎙</button></div>`;
+}
+function visCheck(id, k){
+  const b = visBien(); b.checklist = b.checklist || {};
+  const cur = b.checklist[id] || {}; cur.s = cur.s === k ? null : k; b.checklist[id] = cur;
+  visSauver(); renderVisite();
+}
+function visCom(id, v){ const b = visBien(); b.checklist = b.checklist || {}; (b.checklist[id] = b.checklist[id] || {}).c = v; clearTimeout(visCom._t); visCom._t = setTimeout(visSauver, 700); }
+function visNote(et, v){ const b = visBien(); b.visiteNotes = b.visiteNotes || {}; b.visiteNotes[et] = v; clearTimeout(visNote._t); visNote._t = setTimeout(visSauver, 700); }
+function visChamp(k, v){ const b = visBien(); b[k] = v; clearTimeout(visChamp._t); visChamp._t = setTimeout(visSauver, 700); }
+function visRessenti(i){ const b = visBien(); b.ressentiVisite = b.ressentiVisite || {}; const m = visMoi(); b.ressentiVisite[m] = b.ressentiVisite[m] === i ? null : i; visSauver(); renderVisite(); }
+
+// Dictée vocale (Safari iPhone / Mac, Chrome)
+let visRec = null;
+function visDicter(id){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const ta = document.getElementById(id); if (!ta) return;
+  if (!SR){ ta.focus(); toast('Dictée : touchez le micro du clavier de l\'iPhone'); return; }
+  if (visRec){ try { visRec.stop(); } catch(e){} visRec = null; document.querySelectorAll('.vis-mic.rec').forEach(x=>x.classList.remove('rec')); return; }
+  const btn = ta.parentElement.querySelector('.vis-mic');
+  const r = new SR(); r.lang = 'fr-FR'; r.interimResults = false; r.continuous = false;
+  const base = ta.value;
+  r.onresult = e => { const t = [...e.results].map(x => x[0].transcript).join(' '); ta.value = (base ? base.trim() + ' ' : '') + t.charAt(0).toUpperCase() + t.slice(1); ta.dispatchEvent(new Event('input')); };
+  r.onerror = ev => { if (ev.error === 'not-allowed') toast('Autorisez le micro pour dicter'); };
+  r.onend = () => { visRec = null; btn?.classList.remove('rec'); };
+  visRec = r; btn?.classList.add('rec'); r.start();
+}
+
+// Photos : compressées sur le téléphone puis envoyées dans la base partagée
+function visPhotosBloc(b, etape){
+  const l = (b.visitePhotos||[]).filter(p => etape == null || p.etape === etape);
+  if (!l.length) return etape == null ? '' : '';
+  return `<div class="vis-photos">${etape==null?'<label>Toutes les photos de la visite</label>':''}<div class="vis-grid">${l.map(p => `<div class="vis-ph" data-pid="${p.id}" onclick="visVoirPhoto('${p.id}')"><button onclick="event.stopPropagation();visSupprPhoto('${p.id}')">✕</button></div>`).join('')}</div></div>`;
+}
+async function compresser(file, max = 1280, q = 0.72){
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+  return c.toDataURL('image/jpeg', q);
+}
+async function visPhoto(input){
+  const files = [...input.files]; input.value = ''; if (!files.length) return;
+  const b = visBien(), E = VIS_ETAPES[vis.step];
+  toast(files.length > 1 ? `Envoi de ${files.length} photos…` : 'Envoi de la photo…');
+  for (const f of files){
+    try {
+      const d = await compresser(f);
+      const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const r = await fetch(`${PH_BASE}${b.id}/${id}.json`, { method:'PUT', body: JSON.stringify({ d, etape: E.t, auteur: visMoi(), date: new Date().toISOString() }) });
+      if (!r.ok) throw new Error(r.status);
+      photoCache[id] = d;
+      b.visitePhotos = b.visitePhotos || []; b.visitePhotos.push({ id, etape: E.bilan ? 'Bilan' : E.t, auteur: visMoi(), date: new Date().toISOString() });
+      visSauver();
+    } catch(e){ toast('Photo non envoyée : vérifiez la connexion'); }
+  }
+  renderVisite();
+}
+async function photoVisite(bienId, id){
+  if (photoCache[id]) return photoCache[id];
+  try { const r = await fetch(`${PH_BASE}${bienId}/${id}.json`); const j = r.ok ? await r.json() : null; return photoCache[id] = j?.d || null; } catch(e){ return null; }
+}
+function visChargerPhotos(root = document){
+  root.querySelectorAll('.vis-ph[data-pid]').forEach(async el => {
+    const bid = el.dataset.bid || vis?.id; const d = await photoVisite(bid, el.dataset.pid);
+    if (d) el.style.backgroundImage = `url('${d}')`; else el.classList.add('vide');
+  });
+}
+async function visVoirPhoto(id, bienId){
+  const bid = bienId || vis?.id, b = state.biens.find(x => x.id === bid); if (!b) return;
+  const ids = (b.visitePhotos||[]).map(p => p.id);
+  const urls = await Promise.all(ids.map(p => photoVisite(bid, p)));
+  openLightbox(urls.filter(Boolean), Math.max(0, urls.filter(Boolean).indexOf(photoCache[id])));
+}
+async function visSupprPhoto(id){
+  if (!confirm('Supprimer cette photo ?')) return;
+  const b = visBien(); b.visitePhotos = (b.visitePhotos||[]).filter(p => p.id !== id);
+  fetch(`${PH_BASE}${b.id}/${id}.json`, { method:'DELETE' }).catch(()=>{});
+  visSauver(); renderVisite();
+}
+function terminerVisite(){
+  const b = visBien(); if (!b) return;
+  const s = checkStats(b), m = visMoi();
+  if (['repere','contact'].includes(b.statut)) b.statut = 'visite';
+  if (!b.dateVisite) b.dateVisite = new Date().toISOString().slice(0, 10);
+  b.journal = b.journal || [];
+  b.journal.push({ auteur: m, date: new Date().toISOString(), texte: `Visite faite : ${s.ok} OK, ${s.warn} à surveiller, ${s.bad} problème${s.bad>1?'s':''}${(b.visitePhotos||[]).length?`, ${(b.visitePhotos||[]).length} photo(s)`:''}${b.ressentiVisite?.[m]?`, ressenti ${b.ressentiVisite[m]}/10`:''}.` });
+  visSauver();
+  const id = b.id; quitterVisite();
+  toast('Visite enregistrée');
+  openEditor(id); editTab = 'visite'; renderEditor();
 }
 
 /* ---------- init ---------- */
