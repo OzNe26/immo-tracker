@@ -353,6 +353,13 @@ label.f{font-size:12.5px;color:#4c544e;font-weight:600}
   .modal{border-radius:20px}
   .modal-head,.modal-body{padding-left:16px;padding-right:16px}
 }
+
+/* En-tête fondu dans le dégradé */
+header{background:transparent;border-bottom-color:transparent;transition:background .25s,box-shadow .25s,border-color .25s}
+header.scrolled{background:linear-gradient(120deg,rgba(15,42,33,.94),rgba(22,69,52,.94));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom-color:rgba(255,255,255,.08);box-shadow:0 8px 24px -12px rgba(0,0,0,.45)}
+.hero{margin-top:calc(-1 * var(--hdrH,67px));padding-top:calc(var(--hdrH,67px) + 32px)}
+body{background:linear-gradient(#0f2a21 0 var(--hdrH,67px),var(--bg) var(--hdrH,67px))}
+@media (max-width:640px){ .hero{padding-top:calc(var(--hdrH,98px) + 20px)} }
 </style>
 </head>
 <body>
@@ -3432,6 +3439,8 @@ setInterval(()=>{ if (document.visibilityState==='visible') loadAvis(); }, 60000
 setInterval(()=>{ if (document.visibilityState==='visible' && !syncState.busy) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible') syncNow(); });
 window.addEventListener('hashchange', handleHash);
+const hdr = document.querySelector('header'); const majHdr = () => hdr.classList.toggle('scrolled', window.scrollY > 8); window.addEventListener('scroll', majHdr, {passive:true}); majHdr();
+const majHdrH = () => document.documentElement.style.setProperty('--hdrH', hdr.offsetHeight + 'px'); window.addEventListener('resize', majHdrH); majHdrH();
 </script>
 </body>
 </html>
