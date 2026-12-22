@@ -677,7 +677,8 @@ function filtered(){
     marche: b => { const e = ecartMarche(b); return e==null ? -1e9 : -e; },
     recent: b => new Date(b.createdAt).getTime()
   }[ui.sort];
-  arr.sort((a,b)=>key(b)-key(a));
+  const fin = b => ['abandonne','vendu'].includes(b.statut) ? 1 : 0;   // abandonnés et vendus tout en bas
+  arr.sort((a,b)=>fin(a)-fin(b) || key(b)-key(a));
   return arr;
 }
 
@@ -730,7 +731,7 @@ function cardHtml(b){
   const showLoc = b.strategie !== 'revente', showRev = b.strategie !== 'location';
   const phs = photosOf(b), ci = Math.min(cardIdx[b.id]||0, Math.max(0, phs.length-1)), img = phs[ci];
   const photo = img ? `style="background-image:url('${esc(img)}')"` : '';
-  return `<article class="card ${b.statut==='vendu'?'vendu':''}" onclick="openEditor('${b.id}')">
+  return `<article class="card ${['vendu','abandonne'].includes(b.statut)?'vendu':''}" onclick="openEditor('${b.id}')">
     <div class="ph ${img?'':'nophoto'}" id="ph-${b.id}" ${photo}>
       ${phs.length>1?`<button class="ph-nav l" onclick="event.stopPropagation();cardPhoto('${b.id}',-1)" aria-label="Photo précédente">‹</button><button class="ph-nav r" onclick="event.stopPropagation();cardPhoto('${b.id}',1)" aria-label="Photo suivante">›</button><span class="ph-count" id="phc-${b.id}">${ci+1}/${phs.length}</span>`:''}
       <div class="score" style="background:${scoreColor(s)}"><div>${s==null?'–':sc(s)}<small>/10</small></div></div>
