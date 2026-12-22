@@ -359,6 +359,10 @@ header.scrolled{background:linear-gradient(120deg,rgba(15,42,33,.94),rgba(22,69,
 .hero{margin-top:calc(-1 * var(--hdrH,67px));padding-top:calc(var(--hdrH,67px) + 32px)}
 body{background:linear-gradient(#0f2a21 0 var(--hdrH,67px),var(--bg) var(--hdrH,67px))}
 @media (max-width:640px){ .hero{padding-top:calc(var(--hdrH,98px) + 20px)} }
+
+.stat[onclick]{cursor:pointer}
+.stat.on{background:rgba(255,255,255,.18);border-color:rgba(229,199,127,.75);box-shadow:0 0 0 1px rgba(229,199,127,.5)}
+.stat.on .l::after{content:" · filtre actif";color:#e5c77f}
 </style>
 </head>
 <body>
@@ -634,7 +638,7 @@ function nbNotes(b){
 function filtered(){
   const q = ui.q.trim().toLowerCase();
   let arr = state.biens.filter(b =>
-    (!ui.statut || b.statut===ui.statut || (ui.statut==='actifs' && !['abandonne','achete','vendu'].includes(b.statut))) &&
+    (!ui.statut || b.statut===ui.statut || (ui.statut==='actifs' && !['abandonne','achete','vendu'].includes(b.statut)) || (ui.statut==='visites' && ['visite','offre','achete'].includes(b.statut))) &&
     (!ui.strat || b.strategie===ui.strat || b.strategie==='mixte') &&
     (!q || [b.titre,b.ville,b.adresse,b.type,b.pointsForts,b.pointsFaibles].join(' ').toLowerCase().includes(q))
   );
@@ -661,6 +665,11 @@ const ICO = {
   up:'<svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
   star:'<svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>'
 };
+function filtreStat(v){
+  ui.statut = (ui.statut === v && v) ? '' : v;   // re-cliquer enlève le filtre
+  $('#fStatut').value = ui.statut; renderList(); allerListe();
+}
+function allerListe(){ const t = document.querySelector('.toolbar'); if (t && window.scrollY < 50) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - (document.querySelector('header').offsetHeight + 12), behavior:'smooth' }); }
 function renderStats(){
   const hd = document.getElementById('heroDate'); if (hd) hd.textContent = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
   const actifs = state.biens.filter(b=>!['abandonne','vendu'].includes(b.statut));
@@ -668,11 +677,11 @@ function renderStats(){
   const best = actifs.reduce((m,b)=>{const s=score(b); return s!=null && (!m || s>m.s) ? {b,s} : m}, null);
   const rends = actifs.map(b=>calc(b).rendNet).filter(x=>x!=null);
   $('#stats').innerHTML = `
-    <div class="stat"><i>${ICO.home}</i><div class="l">Biens suivis</div><div class="v">${actifs.length}</div></div>
-    <div class="stat"><i>${ICO.eye}</i><div class="l">Visités</div><div class="v">${state.biens.filter(b=>['visite','offre','achete'].includes(b.statut)).length}</div></div>
-    <div class="stat"><i>${ICO.doc}</i><div class="l">Offres en cours</div><div class="v">${state.biens.filter(b=>b.statut==='offre').length}</div></div>
-    <div class="stat"><i>${ICO.up}</i><div class="l">Meilleur rendement net</div><div class="v">${rends.length? pct(Math.max(...rends)) : '—'}</div></div>
-    <div class="stat fav"><i>${ICO.star}</i><div class="l">Coup de cœur n°1</div><div class="v small">${best? esc(best.b.titre||'Sans titre')+' · '+sc(best.s) : '—'}</div></div>`;
+    <div class="stat" onclick="filtreStat('')" title="Voir tous les biens"><i>${ICO.home}</i><div class="l">Biens suivis</div><div class="v">${actifs.length}</div></div>
+    <div class="stat ${ui.statut==='visites'?'on':''}" onclick="filtreStat('visites')" title="Voir les biens visités"><i>${ICO.eye}</i><div class="l">Visités</div><div class="v">${state.biens.filter(b=>['visite','offre','achete'].includes(b.statut)).length}</div></div>
+    <div class="stat ${ui.statut==='offre'?'on':''}" onclick="filtreStat('offre')" title="Voir les biens avec une offre en cours"><i>${ICO.doc}</i><div class="l">Offres en cours</div><div class="v">${state.biens.filter(b=>b.statut==='offre').length}</div></div>
+    <div class="stat ${ui.sort==='rendNet'?'on':''}" onclick="ui.sort='rendNet';$('#sortBy').value='rendNet';renderList();allerListe()" title="Trier par rendement net"><i>${ICO.up}</i><div class="l">Meilleur rendement net</div><div class="v">${rends.length? pct(Math.max(...rends)) : '—'}</div></div>
+    <div class="stat fav" ${best?`onclick="openEditor('${best.b.id}')" title="Ouvrir la fiche"`:''}><i>${ICO.star}</i><div class="l">Coup de cœur n°1</div><div class="v small">${best? esc(best.b.titre||'Sans titre')+' · '+sc(best.s) : '—'}</div></div>`;
 }
 
 function renderList(){
@@ -3406,7 +3415,7 @@ function avlMaj(){
 
 /* ---------- init ---------- */
 function renderFilters(){
-  $('#fStatut').innerHTML = `<option value="">Tous les statuts</option><option value="actifs">En cours (hors acheté/abandonné)</option>${STATUTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}`;
+  $('#fStatut').innerHTML = `<option value="">Tous les statuts</option><option value="actifs">En cours (hors acheté/abandonné)</option><option value="visites">Visités (visite, offre, acheté)</option>${STATUTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}`;
   $('#fStrat').innerHTML = `<option value="">Toutes stratégies</option>${STRATS.slice(0,2).map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}`;
   $('#fStatut').value = ui.statut; $('#fStrat').value = ui.strat;
 }
