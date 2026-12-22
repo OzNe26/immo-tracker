@@ -492,6 +492,9 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
 .q-bar{height:6px;background:#eeebe4;border-radius:99px;margin:8px 0 10px;overflow:hidden}.q-bar i{display:block;height:100%;border-radius:99px}
 .q-det{font-size:13px}.q-det span{color:var(--muted)}
 .q-n{font-size:11.5px;color:var(--muted);margin-top:6px}
+
+.rdt-from{background:var(--gold-soft);border:1px solid #ecdcb4;border-radius:14px;padding:10px 12px;margin-bottom:4px}
+.rdt-from select{background-color:#fff}
 </style>
 </head>
 <body>
@@ -3288,6 +3291,7 @@ function openRendement(){
   <div class="modal-body">
     <div class="rdt-layout">
     <div class="rdt-form">
+      <div class="rdt-from"><label class="f">Partir d'un bien de la liste<select onchange="rdtDepuisBien(this.value)"><option value="">— Choisir un bien pour remplir automatiquement —</option>${state.biens.filter(b=>b.statut!=='vendu').map(b=>`<option value="${b.id}" ${rdt._bien===b.id?'selected':''}>${esc(b.titre||'Sans titre')}${b.ville?' · '+esc(b.ville):''}${n(b.prixNegocie)||n(b.prixAffiche)?' · '+eur(n(b.prixNegocie)||n(b.prixAffiche)):''}</option>`).join('')}</select></label></div>
       <h4 class="sec">Achat et revente</h4>
       <div class="form">${f('prix','Prix d\'achat (€)','ex : 95000')}${f('travaux','Travaux initiaux (€)','0')}${f('surface','Surface (m²)')}${f('detention','Durée de détention (ans)')}${f('varPrix','Évolution des prix (%/an)')}${f('agenceRevente','Frais d\'agence à la revente (%)')}</div>
       <h4 class="sec">Location</h4>
@@ -3309,11 +3313,34 @@ function openRendement(){
     <div id="rdtRes"></div>
     </div>
   </div>
-  <div class="modal-foot"><button class="btn" onclick="rdt=null;openRendement()">Réinitialiser</button><button class="btn" onclick="rdtPartager()">Copier le lien de la simulation</button><button class="btn" onclick="rdtImprimer()">Imprimer</button><div class="spacer"></div><button class="btn primary" onclick="rdtVersFiche()">Créer une fiche avec ces chiffres</button></div>`;
+  <div class="modal-foot"><button class="btn" onclick="rdt=null;openRendement()">Réinitialiser</button><button class="btn" onclick="rdtPartager()">Copier le lien de la simulation</button><button class="btn" onclick="rdtImprimer()">Imprimer</button><div class="spacer"></div>${rdt._bien?'':'<button class="btn primary" onclick="rdtVersFiche()">Créer une fiche avec ces chiffres</button>'}</div>`;
   $('#ov').classList.add('open'); document.body.style.overflow='hidden';
   rdtMaj();
 }
 
+function rdtDepuisBien(id){
+  if (!id){ rdt._bien = ''; openRendement(); return; }
+  const b = state.biens.find(x => x.id === id); if (!b) return;
+  const c = calc(b), v = x => (x == null || x === '' || isNaN(n(x))) ? '' : n(x);
+  const meuble = b.regimeLoc === 'lmnp' || /meubl/i.test((b.titre||'') + ' ' + (b.notes||''));
+  Object.assign(rdt, {
+    _bien: id,
+    prix: v(n(b.prixNegocie) || n(b.prixAffiche)),
+    notaire: v(b.fraisNotairePct) === '' ? rdt.notaire : n(b.fraisNotairePct),
+    travaux: Math.round((c.travaux || 0) + (c.imprevus || 0) + n(b.fraisAgence) + n(b.fraisDivers)) || '',
+    surface: v(b.surface),
+    loyer: v(b.loyer),
+    typeLoc: meuble ? 'meublee' : 'nue',
+    regime: b.regimeLoc === 'lmnp' ? 'lmnp' : b.regimeLoc === 'sci_is' ? 'sciIS' : 'reelFoncier',
+    vacance: b.vacanceMois != null && b.vacanceMois !== '' ? Math.round(n(b.vacanceMois) / 12 * 1000) / 10 : rdt.vacance,
+    taxeFonciere: v(b.taxeFonciere), chargesAn: v(b.chargesAn), pno: v(b.assurance) === '' ? rdt.pno : n(b.assurance),
+    gestion: v(b.gestionPct) === '' ? 0 : n(b.gestionPct),
+    financement: !(n(b.apport) && c.coutTotal && n(b.apport) >= c.coutTotal),
+    apport: v(b.apport), taux: v(b.taux) === '' ? rdt.taux : n(b.taux), duree: v(b.dureeAns) === '' ? rdt.duree : n(b.dureeAns)
+  });
+  openRendement();
+  toast('Simulation remplie avec « ' + (b.titre || 'le bien') + ' »');
+}
 function rdtMaj(){
   const el = document.getElementById('rdtRes'); if (!el) return;
   if (!n(rdt.prix) || !n(rdt.loyer)){ el.innerHTML = `<div class="result-box">Indiquez au moins le prix d'achat et le loyer mensuel.</div>`; return; }
