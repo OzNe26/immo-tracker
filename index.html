@@ -447,11 +447,7 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
 }
 
 /* ===== Petits détails ===== */
-.grid>.card{animation:cardIn .45s cubic-bezier(.2,.8,.2,1) backwards}
-.grid>.card:nth-child(2){animation-delay:.04s}.grid>.card:nth-child(3){animation-delay:.08s}.grid>.card:nth-child(4){animation-delay:.12s}
-.grid>.card:nth-child(5){animation-delay:.16s}.grid>.card:nth-child(6){animation-delay:.2s}.grid>.card:nth-child(n+7){animation-delay:.24s}
 @keyframes cardIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.card.vendu{animation-name:cardInDim}
 @keyframes cardInDim{from{opacity:0;transform:translateY(12px)}to{opacity:.55;transform:none}}
 .card .ph.ld{background-image:none!important}
 .card .ph.ld::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%) #e6ebe4;background-size:220% 100%;animation:shimmer 1.3s linear infinite}
@@ -589,6 +585,10 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
 .tabs button{transition:background .2s,color .2s,transform .15s}
 .tabs button:active{transform:scale(.95)}
 @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important} }
+
+.grid>.card.reveal{opacity:0;transform:translateY(28px) scale(.985);transition:opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.grid>.card.reveal.vu{opacity:1;transform:none}
+.grid>.card.vendu.reveal.vu{opacity:.55}
 </style>
 </head>
 <body>
@@ -926,12 +926,27 @@ function renderList(){
   if (mapObj){ mapObj.remove(); mapObj = null; }
   if (ui.view === 'cards'){
     el.innerHTML = `<div class="grid">${arr.map(cardHtml).join('')}</div>`;
-    chargerPhotos(el);
+    chargerPhotos(el); apparitionFondu(el);
   } else {
     el.innerHTML = tableHtml(arr);
   }
 }
 
+let fonduObs = null;
+function apparitionFondu(root){
+  const cards = [...root.querySelectorAll('.grid>.card')];
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!fonduObs) fonduObs = new IntersectionObserver(entries => {
+    const vis = entries.filter(e => e.isIntersecting).map(e => e.target);
+    vis.forEach((c, i) => {
+      fonduObs.unobserve(c);
+      c.style.transitionDelay = (i * 0.07) + 's';
+      requestAnimationFrame(() => c.classList.add('vu'));
+      setTimeout(() => { c.classList.remove('reveal','vu'); c.style.transitionDelay = ''; }, 900 + i * 70);
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+  cards.forEach(c => { c.classList.add('reveal'); fonduObs.observe(c); });
+}
 function chargerPhotos(root){
   root.querySelectorAll('.ph.ld').forEach(ph => {
     const src = ph.dataset.src; if (!src){ ph.classList.remove('ld'); return; }
