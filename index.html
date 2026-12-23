@@ -965,7 +965,6 @@ function cardHtml(b){
           + (showRev ? k('Marge revente', c.marge, eur(c.marge), c.marge>=0?'pos':'neg') + k('Marge %', c.margePct, pct(c.margePct)) : '')
           + (om.best!=null ? `<div class="wide"><span>Offre max</span><b>${eur(om.best)} ${om.nego!=null&&om.nego<0?`<small class="neg">(${pct(om.nego)})</small>`:om.nego!=null?'<small class="pos">✓</small>':''}</b></div>` : '');
         return h ? `<div class="kpis">${h}</div>` : ''; })()}
-      </div>
     </div>
   </article>`;
 }
