@@ -586,7 +586,7 @@ header .logo{border-radius:10px;box-shadow:0 4px 14px -4px rgba(0,0,0,.5)}
 .tabs button:active{transform:scale(.95)}
 @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important} }
 
-.grid>.card.reveal{opacity:0;transform:translateY(28px) scale(.985);transition:opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+.grid>.card.reveal{opacity:0;transform:translateY(60px) scale(.94);transition:opacity .5s ease-out,transform .65s cubic-bezier(.16,1,.3,1)}
 .grid>.card.reveal.vu{opacity:1;transform:none}
 .grid>.card.vendu.reveal.vu{opacity:.55}
 </style>
@@ -938,13 +938,15 @@ function apparitionFondu(root){
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!fonduObs) fonduObs = new IntersectionObserver(entries => {
     const vis = entries.filter(e => e.isIntersecting).map(e => e.target);
-    vis.forEach((c, i) => {
+    const g = vis[0]?.parentElement, cols = g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 1;
+    vis.forEach(c => {
       fonduObs.unobserve(c);
-      c.style.transitionDelay = (i * 0.07) + 's';
+      const col = [...c.parentElement.children].indexOf(c) % cols;   // décalage par colonne : effet vague
+      c.style.transitionDelay = (col * 0.09) + 's';
       requestAnimationFrame(() => c.classList.add('vu'));
-      setTimeout(() => { c.classList.remove('reveal','vu'); c.style.transitionDelay = ''; }, 900 + i * 70);
+      setTimeout(() => { c.classList.remove('reveal','vu'); c.style.transitionDelay = ''; }, 900 + col * 90);
     });
-  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+  }, { rootMargin: '0px 0px 40px 0px', threshold: 0 });
   cards.forEach(c => { c.classList.add('reveal'); fonduObs.observe(c); });
 }
 function chargerPhotos(root){
