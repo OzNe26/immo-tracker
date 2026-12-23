@@ -1109,7 +1109,7 @@ function renderSummary(){
   if (draft && !draft._isNew){ const m = document.getElementById('autoMsg'); if (m && !m.innerHTML.includes('associé')) m.innerHTML = draftDirty() ? '<span style="color:var(--warn)">Modifications non enregistrées</span>' : ''; }
   const c = calc(draft), s = score(draft);
   const el = document.getElementById('summary'); if (!el) return;
-  el.innerHTML = `
+  el.innerHTML = (`
     <div>Note globale<b style="color:${scoreColor(s)}">${s==null?'—':sc(s)+' /10'}</b></div>
     <div>Coût total projet<b>${eur(c.coutTotal)}</b></div>
     <div>Prix / m²<b>${eur(c.prixM2)}</b></div>
@@ -1120,7 +1120,8 @@ function renderSummary(){
     <div>Marge %<b>${pct(c.margePct)}</b></div>`:''}
     ${(()=>{const f=fisc(draft);return (draft.strategie!=='revente'&&f.loc?`<div>Cash-flow après impôt<b class="${f.loc.cfNet>=0?'pos':'neg'}">${eur(f.loc.cfNet)}</b></div>`:'')+(draft.strategie!=='location'&&f.rev?`<div>Marge après impôts<b class="${f.rev.margeNette>=0?'pos':'neg'}">${eur(f.rev.margeNette)}</b></div>`:'')})()}
     ${(()=>{const o=offreMax(draft);return o.best!=null?`<div>Offre max<b>${eur(o.best)}</b></div>`:''})()}
-    ${(()=>{const n=noteAuto(draft);return n?`<div>Note automatique<b style="color:${scoreColor(n.note)}">${sc(n.note)} /10</b></div>`:''})()}`;
+    ${(()=>{const n=noteAuto(draft);return n?`<div>Note automatique<b style="color:${scoreColor(n.note)}">${sc(n.note)} /10</b></div>`:''})()}`)
+    .replace(/<div>[^<]*<b[^>]*>(—|– \/10|NaN[^<]*)<\/b><\/div>/g, '');   // tuiles sans valeur masquées
   // Zones de résultat détaillées dans les onglets
   const box = document.getElementById('tabResult');
   if (box) box.innerHTML = tabResult(c);
