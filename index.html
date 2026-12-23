@@ -955,16 +955,16 @@ function cardHtml(b){
     <div class="body">
       <div><h3>${esc(b.titre||'Sans titre')}</h3><div class="loc">${esc([b.adresse,b.ville].filter(Boolean).join(', ')||'Localisation non renseignée')}</div></div>
       <div class="chips"><span class="chip s-${b.statut}">${lbl(STATUTS,b.statut)}</span><span class="chip strat">${lbl(STRATS,b.strategie)}</span>${b.dpe?`<span class="chip" style="padding:1px 4px 1px 8px;display:inline-flex;gap:5px;align-items:center">DPE ${dpeBadge(b.dpe)}</span>`:''}${b.quartier?.note!=null?`<span class="chip qrt" title="Score de quartier (commerces, transports, écoles, santé…)">Quartier ${sc(b.quartier.note)}/10</span>`:''}${avisIA[b.id]?`<span class="chip ia" title="${esc(avisIA[b.id].resume||'')}">Claude ${sc(avisIA[b.id].note)}/10</span>`:(()=>{const n=noteAuto(b);return n?`<span class="chip ia" title="Note automatique calculée à partir des chiffres">Note auto ${sc(n.note)}/10</span>`:''})()}${(()=>{const o=derniereOffre(b);return o?`<span class="of-st ${o.statut}">${esc(lbl(OFFRE_ST,o.statut))} · ${eur(['contre','acceptee'].includes(o.statut)&&o.contre?o.contre:o.prix)}</span>`:''})()}${b.verif && b.verif.enLigne===false && b.statut!=='vendu' ? `<span class="chip warnc" title="Vérifié le ${new Date(b.verif.date).toLocaleDateString('fr-FR')}">Annonce disparue ?</span>` : ''}${(()=>{const h=horsStrategie(b);return h&&h.ecarts.length?`<span class="chip warnc" title="${esc(h.ecarts.join(' · '))}">Hors stratégie</span>`:''})()}${ck.bad?`<span class="chip warnc">${ck.bad} problème${ck.bad>1?'s':''} à la visite</span>`:''}${ec!=null?`<span class="chip" style="${ec>5?'background:#f6e3e3;color:var(--bad)':ec<-5?'background:var(--accent-soft);color:var(--accent)':''}">${ec>=0?'+':''}${pct(ec)} vs marché</span>`:''}</div>
-      <div class="kpis">
-        <div><span>Prix d'achat</span><b>${eur(c.prixAchat)}</b></div>
-        <div><span>Travaux</span><b>${eur(c.travaux+c.imprevus)}</b></div>
-        <div><span>Coût total</span><b>${eur(c.coutTotal)}</b></div>
-        <div><span>Prix / m²</span><b>${eur(c.prixM2)}</b></div>
-        ${showLoc?`<div><span>Rendement net</span><b>${pct(c.rendNet)}</b></div>
-        <div><span>Cash-flow / mois</span><b class="${c.cashflow==null?'':c.cashflow>=0?'pos':'neg'}">${eur(c.cashflow)}</b></div>`:''}
-        ${showRev?`<div><span>Marge revente</span><b class="${c.marge==null?'':c.marge>=0?'pos':'neg'}">${eur(c.marge)}</b></div>
-        <div><span>Marge %</span><b>${pct(c.margePct)}</b></div>`:''}
-        ${om.best!=null?`<div class="wide"><span>Offre max</span><b>${eur(om.best)} ${om.nego!=null&&om.nego<0?`<small class="neg">(${pct(om.nego)})</small>`:om.nego!=null?'<small class="pos">✓</small>':''}</b></div>`:''}
+      ${(() => { const k = (l, v, aff, cls='') => v == null || (typeof v === 'number' && !isFinite(v)) ? '' : `<div><span>${l}</span><b class="${cls}">${aff}</b></div>`;
+        const t = c.travaux + c.imprevus;
+        const h = k('Prix d\'achat', c.prixAchat || null, eur(c.prixAchat))
+          + (t ? k('Travaux', t, eur(t)) : '')
+          + k('Coût total', c.coutTotal || null, eur(c.coutTotal))
+          + k('Prix / m²', c.prixM2, eur(c.prixM2))
+          + (showLoc ? k('Rendement net', c.rendNet, pct(c.rendNet)) + k('Cash-flow / mois', c.cashflow, eur(c.cashflow), c.cashflow>=0?'pos':'neg') : '')
+          + (showRev ? k('Marge revente', c.marge, eur(c.marge), c.marge>=0?'pos':'neg') + k('Marge %', c.margePct, pct(c.margePct)) : '')
+          + (om.best!=null ? `<div class="wide"><span>Offre max</span><b>${eur(om.best)} ${om.nego!=null&&om.nego<0?`<small class="neg">(${pct(om.nego)})</small>`:om.nego!=null?'<small class="pos">✓</small>':''}</b></div>` : '');
+        return h ? `<div class="kpis">${h}</div>` : ''; })()}
       </div>
     </div>
   </article>`;
